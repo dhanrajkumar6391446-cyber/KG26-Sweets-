@@ -37,11 +37,10 @@ button.gray{background:#eee;color:#333}button.green{background:#267447}button.sm
  <h3>Owner लॉगिन</h3><p class="muted">Owner अपने Firebase ईमेल और पासवर्ड से लॉगिन करें।</p>
  <div class="formgrid"><input id="loginEmail" type="email" autocomplete="username" placeholder="Owner ईमेल"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="पासवर्ड"></div>
  <div class="actions"><button onclick="login()">Owner लॉगिन</button><button class="gray" onclick="logout()">लॉगआउट</button></div>
- <hr><h3>ग्राहक मोबाइल OTP लॉगिन</h3><p class="muted">10 अंकों का भारतीय मोबाइल नंबर डालें।</p>
- <input id="customerPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="मोबाइल नंबर">
- <div id="recaptcha-container" style="margin-top:8px"></div>
- <div class="actions"><button class="green" onclick="sendOtp()">OTP भेजें</button></div>
- <div id="otpArea" style="display:none;margin-top:8px"><input id="customerOtp" inputmode="numeric" maxlength="6" placeholder="SMS में आया 6 अंकों का OTP"><div class="actions"><button onclick="verifyOtp()">OTP Verify करें</button></div></div>
+ <hr><h3>ग्राहक लॉगिन / नया अकाउंट</h3><p class="muted">SMS OTP की जरूरत नहीं। ग्राहक ईमेल और पासवर्ड से अकाउंट बना सकते हैं।</p>
+ <input id="customerEmail" type="email" autocomplete="email" placeholder="ग्राहक ईमेल">
+ <input id="customerPassword" type="password" autocomplete="new-password" placeholder="पासवर्ड (कम से कम 6 अक्षर)">
+ <div class="actions"><button class="green" onclick="customerRegister()">नया ग्राहक अकाउंट बनाएँ</button><button onclick="customerLogin()">ग्राहक लॉगिन</button></div>
  <p id="authStatus" class="status">Firebase से कनेक्ट हो रहा है…</p><div id="staffInfo" class="muted"></div>
 </div>
 <div class="cards">
@@ -75,7 +74,7 @@ button.gray{background:#eee;color:#333}button.green{background:#267447}button.sm
 const firebaseConfig={apiKey:"AIzaSyARHAd7ehc92Wl_e39cxJrPCZNP465U3wc",authDomain:"kg26-fb745.firebaseapp.com",projectId:"kg26-fb745",storageBucket:"kg26-fb745.firebasestorage.app",messagingSenderId:"730537962338",appId:"1:730537962338:web:8d9f879b91f82057f65a3b",measurementId:"G-81J52PYWGC"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
-let confirmationResult=null,recaptchaVerifier=null;
+
 const initial=[{id:1,name:'समोसा',price:15,stock:50,qty:0,pic:'🥟'},{id:2,name:'लौंग लता',price:20,stock:30,qty:0,pic:'🥮'},{id:3,name:'जलेबी',price:120,stock:10,qty:0,pic:'🍥'},{id:4,name:'रसगुल्ला',price:20,stock:40,qty:0,pic:'🍡'}];
 let products=[],orders=[],role=null,currentUser=null,unsubs=[];
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
@@ -84,44 +83,40 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function status(t){document.getElementById('authStatus').textContent=t}
 function stopListeners(){unsubs.forEach(f=>f());unsubs=[]}
 async function login(){let email=document.getElementById('loginEmail').value.trim(),pass=document.getElementById('loginPassword').value;if(!email||!pass){status('ईमेल और पासवर्ड भरें।');return}try{await auth.signInWithEmailAndPassword(email,pass)}catch(e){status('लॉगिन नहीं हुआ: '+e.message)}}
-async function logout(){try{await auth.signOut();document.getElementById('otpArea').style.display='none';confirmationResult=null;status('लॉगआउट हो गया।')}catch(e){status(e.message)}}
-function initRecaptcha(){
- if(recaptchaVerifier)return;
- recaptchaVerifier=new firebase.auth.RecaptchaVerifier('recaptcha-container',{size:'normal'});
-}
-async function sendOtp(){
- const raw=document.getElementById('customerPhone').value.replace(/\D/g,'');
- if(!/^[6-9]\d{9}$/.test(raw)){status('सही 10 अंकों का मोबाइल नंबर डालें।');return;}
+async function logout(){try{await auth.signOut();status('लॉगआउट हो गया।')}catch(e){status(e.message)}}
+async function customerRegister(){
+ const email=document.getElementById('customerEmail').value.trim().toLowerCase();
+ const pass=document.getElementById('customerPassword').value;
+ if(!email||pass.length<6){status('ईमेल डालें और कम से कम 6 अक्षर का पासवर्ड रखें।');return;}
  try{
-  initRecaptcha();
-  await recaptchaVerifier.render();
-  confirmationResult=await auth.signInWithPhoneNumber('+91'+raw,recaptchaVerifier);
-  document.getElementById('otpArea').style.display='block';
-  status('OTP SMS भेज दिया गया है।');
- }catch(e){status('OTP नहीं भेजा गया: '+e.message);if(recaptchaVerifier){recaptchaVerifier.clear();recaptchaVerifier=null;}}
+  const cred=await auth.createUserWithEmailAndPassword(email,pass);
+  await db.collection('users').doc(cred.user.uid).set({role:'customer',email,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  status('ग्राहक अकाउंट बन गया। अब मेन्यू से ऑर्डर कर सकते हैं।');
+ }catch(e){status('अकाउंट नहीं बना: '+e.message);}
 }
-async function verifyOtp(){
- const otp=document.getElementById('customerOtp').value.trim();
- if(!/^\d{6}$/.test(otp)||!confirmationResult){status('पहले OTP भेजें और 6 अंकों का OTP डालें।');return;}
- try{await confirmationResult.confirm(otp);status('मोबाइल सत्यापित हो गया।');}
- catch(e){status('OTP सही नहीं है या समाप्त हो गया: '+e.message);}
+async function customerLogin(){
+ const email=document.getElementById('customerEmail').value.trim().toLowerCase();
+ const pass=document.getElementById('customerPassword').value;
+ if(!email||!pass){status('ईमेल और पासवर्ड भरें।');return;}
+ try{await auth.signInWithEmailAndPassword(email,pass);}
+ catch(e){status('ग्राहक लॉगिन नहीं हुआ: '+e.message);}
 }
 auth.onAuthStateChanged(async user=>{
  stopListeners();currentUser=user;role=null;products=[];orders=[];
  document.getElementById('staffInfo').textContent='';
  document.getElementById('adminRecords').style.display='none';document.getElementById('adminAddItem').style.display='none';
  if(!user){status('Owner या ग्राहक लॉगिन करें।');render();return;}
- if(user.phoneNumber){
-  role='customer';status('ग्राहक लॉगिन सफल: '+user.phoneNumber);
-  document.getElementById('staffInfo').textContent='ग्राहक: '+user.phoneNumber;
-  listenProductsOnly();render();return;
- }
- status('Owner प्रोफाइल जाँची जा रही है…');
+ status('अकाउंट प्रोफाइल जाँची जा रही है…');
  try{
   const snap=await db.collection('users').doc(user.uid).get();
   if(!snap.exists){status('Owner प्रोफाइल नहीं मिली। Owner का UID और users प्रोफाइल पहले सेट होना जरूरी है।');render();return;}
   role=snap.data().role;
-  if(!['owner','staff'].includes(role)){status('इस अकाउंट को Owner/Staff अनुमति नहीं है।');role=null;render();return;}
+  if(role==='customer'){
+   status('ग्राहक लॉगिन सफल: '+user.email);
+   document.getElementById('staffInfo').textContent='ग्राहक अकाउंट: '+user.email;
+   listenProductsOnly();render();return;
+  }
+  if(!['owner','staff'].includes(role)){status('इस अकाउंट को अनुमति नहीं है।');role=null;render();return;}
   status('लॉगिन: '+user.email+' ('+(role==='owner'?'Owner':'Staff')+')');
   document.getElementById('staffInfo').textContent=role==='staff'?'Staff मोड':'Owner मोड';
   document.getElementById('adminRecords').style.display='block';
