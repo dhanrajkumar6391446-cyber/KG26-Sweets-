@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K.G 26 Sweets & Snacks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ef;color:#242424;font-family:Arial,sans-serif}
+header{background:#7e2b22;color:white;padding:20px 15px;text-align:center}header h1{margin:0;font-size:25px}header p{margin:6px 0 0;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.card,.panel,.item{background:white;border-radius:13px;padding:13px;box-shadow:0 2px 9px #0000000c}
+.card span,.muted{font-size:12px;color:#777}.card b{display:block;font-size:20px;color:#7e2b22;margin-top:5px}
+h2{font-size:18px;margin:19px 2px 10px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.item h3{margin:0 0 7px;font-size:16px}.price{font-weight:bold;color:#7e2b22}
+.photo{width:100%;height:112px;object-fit:cover;border-radius:9px;background:#fff0e8;display:flex;align-items:center;justify-content:center;font-size:58px;margin-bottom:8px}
+.welcome{font-size:19px;font-weight:800;color:#ffe3a3;margin-top:10px;letter-spacing:.4px}
+.filepick{font-size:13px;padding:8px}
+input,textarea,select{width:100%;min-width:0;padding:11px;border:1px solid #ddd;border-radius:8px;font-size:15px;background:white}
+textarea{min-height:75px;resize:vertical}.row{display:flex;gap:7px;margin-top:9px;align-items:center}.row>*{flex:1}
+button{border:0;border-radius:9px;padding:11px 13px;background:#7e2b22;color:white;font-weight:bold;cursor:pointer}
+button.gray{background:#eee;color:#333}button.green{background:#267447}button.small{padding:8px 9px;font-size:12px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.full{grid-column:1/-1}
+.line{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eee}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.status{font-size:12px;color:#555}
+.add{display:grid;grid-template-columns:1fr 90px 90px auto;gap:7px}
+@media(max-width:520px){.cards{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr 1fr}.add{grid-template-columns:1fr 1fr}.add input:first-child{grid-column:1/-1}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}}
+@media(max-width:350px){.grid{grid-template-columns:1fr}}
+@media print{button,.no-print{display:none!important}body{background:white}.card,.panel,.item{box-shadow:none;border:1px solid #ddd}}
+</style></head>
+<body>
+<header><h1>🧁 K.G 26 Sweets & Snacks</h1><p>ऑर्डर • स्टॉक • बिक्री • ग्राहक की लोकेशन</p><div class="welcome">Well come to K.G26</div></header>
+<main>
+<div class="cards">
+ <div class="card"><span>आज की बिक्री</span><b id="todaySales">₹0</b></div>
+ <div class="card"><span>आज के ऑर्डर</span><b id="todayOrders">0</b></div>
+ <div class="card"><span>कुल स्टॉक</span><b id="stockCount">0</b></div>
+</div>
+<h2>मेन्यू और स्टॉक</h2><div class="grid" id="items"></div>
+<h2>नया आइटम जोड़ें</h2>
+<div class="add no-print"><input id="newName" placeholder="आइटम का नाम"><input id="newPrice" type="number" min="0" placeholder="रेट ₹"><input id="newStock" type="number" min="0" placeholder="स्टॉक"><input id="newPic" class="filepick" type="file" accept="image/*" aria-label="आइटम की फोटो"><button onclick="addItem()">जोड़ें</button></div>
+<p class="muted">नए आइटम के साथ उसकी फोटो भी चुनें। फोटो न चुनें तो नाम के अनुसार इमोजी तस्वीर दिखेगी।</p>
+<h2>🛍️ ग्राहक का ऑर्डर</h2>
+<div class="panel">
+ <div class="formgrid">
+  <input id="custName" placeholder="ग्राहक का नाम *">
+  <input id="custPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="मोबाइल नंबर *">
+  <textarea id="custAddress" class="full" placeholder="पूरा डिलीवरी पता / मकान नंबर / गाँव *"></textarea>
+  <input id="custLocation" class="full" placeholder="Google Maps लिंक या लोकेशन विवरण (वैकल्पिक)">
+  <div class="full actions no-print"><button class="gray" onclick="getLocation()">📍 मेरी वर्तमान लोकेशन लें</button><button class="gray" onclick="openMap()">मैप में लोकेशन देखें</button></div>
+  <label class="full muted">ऑर्डर के आइटम ऊपर मेन्यू में मात्रा डालकर चुनें।</label>
+  <div class="full" id="orderSummary">अभी कोई आइटम नहीं चुना गया।</div>
+  <div class="full"><b id="orderTotal" style="font-size:22px;color:#7e2b22">कुल: ₹0</b></div>
+  <div class="full"><button class="green" style="width:100%" onclick="placeOrder()">ऑर्डर दर्ज करें</button></div>
+ </div>
+</div>
+<h2>ऑर्डर रिकॉर्ड</h2><div class="panel" id="orders">अभी कोई ऑर्डर नहीं है।</div>
+<h2>बिक्री का रिकॉर्ड</h2><div class="panel" id="history">अभी कोई बिक्री दर्ज नहीं है।</div>
+<p class="muted">नोट: यह अभी एक मोबाइल/ब्राउज़र में डेटा सेव करने वाला संस्करण है। अलग-अलग सदस्यों के मोबाइल में लाइव डेटा साझा करने के लिए Firebase और लॉगिन सेटअप करना बाकी है। लोकेशन बटन HTTPS पर अनुमति मिलने पर काम करेगा; पता हाथ से भी लिख सकते हैं।</p>
+</main>
+<script>
+const initial=[
+{id:1,name:'समोसा',price:15,stock:50,qty:0,pic:'🥟'},
+{id:2,name:'लौंग लता',price:20,stock:30,qty:0,pic:'🥮'},
+{id:3,name:'जलेबी',price:120,stock:10,qty:0,pic:'🍥'},
+{id:4,name:'रसगुल्ला',price:20,stock:40,qty:0,pic:'🍡'}
+];
+let products=JSON.parse(localStorage.getItem('k26_products')||'null')||initial;
+let orders=JSON.parse(localStorage.getItem('k26_orders')||'[]');
+let sales=JSON.parse(localStorage.getItem('k26_sales')||'[]');
+const money=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const today=()=>new Date().toLocaleDateString('en-CA');
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function save(){localStorage.setItem('k26_products',JSON.stringify(products));localStorage.setItem('k26_orders',JSON.stringify(orders));localStorage.setItem('k26_sales',JSON.stringify(sales));render()}
+function render(){
+ const host=document.getElementById('items');host.innerHTML='';
+ products.forEach(p=>{let e=document.createElement('div');e.className='item';let pic=p.pic||'🍬';let picture=pic.startsWith('data:image/')?`<img class="photo" src="${pic}" alt="${esc(p.name)}">`:`<div class="photo" role="img" aria-label="${esc(p.name)}">${esc(pic)}</div>`;e.innerHTML=`${picture}<h3>${esc(p.name)}</h3><div class="price">${money(p.price)} / यूनिट</div><div class="muted">स्टॉक: ${p.stock}</div><div class="row"><input aria-label="ऑर्डर मात्रा" type="number" min="0" max="${p.stock}" value="${p.qty}" onchange="setQty(${p.id},this.value)" placeholder="मात्रा"></div><div class="row"><button class="small" onclick="editPrice(${p.id})">रेट बदलें</button><button class="small gray" onclick="changePic(${p.id})">फोटो बदलें</button></div><div class="row"><button class="small gray" onclick="addStock(${p.id})">स्टॉक जोड़ें</button><button class="small gray" onclick="removeItem(${p.id})">हटाएँ</button></div><div class="muted">कुल ${money(p.qty*p.price)}</div>`;host.appendChild(e)});
+ let chosen=products.filter(p=>p.qty>0),total=chosen.reduce((a,p)=>a+p.qty*p.price,0);
+ document.getElementById('orderSummary').innerHTML=chosen.length?chosen.map(p=>`<div class="line"><span>${esc(p.name)} × ${p.qty}</span><b>${money(p.qty*p.price)}</b></div>`).join(''):'अभी कोई आइटम नहीं चुना गया।';
+ document.getElementById('orderTotal').textContent='कुल: '+money(total);
+ let todays=sales.filter(s=>s.date===today());document.getElementById('todaySales').textContent=money(todays.reduce((a,s)=>a+s.total,0));document.getElementById('todayOrders').textContent=orders.filter(o=>o.date===today()).length;document.getElementById('stockCount').textContent=products.reduce((a,p)=>a+p.stock,0);
+ document.getElementById('orders').innerHTML=orders.length?[...orders].reverse().map(o=>`<div class="line"><div><b>${esc(o.name)} • ${esc(o.phone)}</b><div class="muted">${esc(o.date)} ${esc(o.time)}<br>${esc(o.address)}<br>${esc(o.lines.map(x=>x.name+' × '+x.qty).join(', '))}${o.location?'<br>लोकेशन: '+esc(o.location):''}</div><div class="status">स्थिति: ${esc(o.status)}</div><div class="actions no-print"><select onchange="setStatus(${o.id},this.value)"><option ${o.status==='Pending'?'selected':''}>Pending</option><option ${o.status==='Preparing'?'selected':''}>Preparing</option><option ${o.status==='Delivered'?'selected':''}>Delivered</option><option ${o.status==='Cancelled'?'selected':''}>Cancelled</option></select>${o.location?`<button class="small gray" onclick="window.open('${esc(o.location)}','_blank')">मैप खोलें</button>`:''}</div></div><b>${money(o.total)}</b></div>`).join(''):'अभी कोई ऑर्डर नहीं है।';
+ document.getElementById('history').innerHTML=sales.length?[...sales].reverse().map(s=>`<div class="line"><span>${esc(s.date)} • ${esc(s.items)}</span><b>${money(s.total)}</b></div>`).join(''):'अभी कोई बिक्री दर्ज नहीं है।';
+}
+function setQty(id,v){let p=products.find(x=>x.id===id);p.qty=Math.min(p.stock,Math.max(0,parseInt(v)||0));save()}
+function editPrice(id){let p=products.find(x=>x.id===id),v=prompt('नया रेट (₹):',p.price);if(v===null)return;let n=Number(v);if(v.trim()===''||!Number.isFinite(n)||n<0){alert('सही रेट डालें');return}p.price=n;save()}
+function addStock(id){let p=products.find(x=>x.id===id),v=prompt('कितना स्टॉक जोड़ना है?','10');if(v===null)return;let n=Number(v);if(!Number.isInteger(n)||n<=0){alert('सही मात्रा डालें');return}p.stock+=n;save()}
+function addItem(){let name=document.getElementById('newName').value.trim(),pv=document.getElementById('newPrice').value,sv=document.getElementById('newStock').value,n=Number(pv),st=Number(sv),file=document.getElementById('newPic').files[0];if(!name||pv===''||sv===''||!Number.isFinite(n)||n<0||!Number.isInteger(st)||st<0){alert('नाम, रेट और स्टॉक सही भरें');return}let pic='🍬';const finish=()=>{products.push({id:Date.now(),name,price:n,stock:st,qty:0,pic});document.getElementById('newName').value='';document.getElementById('newPrice').value='';document.getElementById('newStock').value='';document.getElementById('newPic').value='';save()};if(file){if(!file.type.startsWith('image/')){alert('कृपया फोटो फाइल चुनें।');return}let reader=new FileReader();reader.onload=()=>{pic=reader.result;finish()};reader.readAsDataURL(file)}else{finish()}}
+function changePic(id){let p=products.find(x=>x.id===id),f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{let file=f.files[0];if(!file)return;if(!file.type.startsWith('image/')){alert('कृपया फोटो चुनें।');return}let r=new FileReader();r.onload=()=>{p.pic=r.result;save()};r.readAsDataURL(file)};f.click()}
+function removeItem(id){if(confirm('यह आइटम हटाएँ?')){products=products.filter(p=>p.id!==id);save()}}
+function getLocation(){if(!navigator.geolocation){alert('इस ब्राउज़र में लोकेशन सुविधा उपलब्ध नहीं है। पता हाथ से लिखें।');return}navigator.geolocation.getCurrentPosition(pos=>{let u=`https://www.google.com/maps?q=${pos.coords.latitude},${pos.coords.longitude}`;document.getElementById('custLocation').value=u;alert('लोकेशन जुड़ गई।');},()=>alert('लोकेशन नहीं मिल सकी। अनुमति दें या पता हाथ से लिखें।'),{enableHighAccuracy:true,timeout:10000})}
+function openMap(){let v=document.getElementById('custLocation').value.trim()||document.getElementById('custAddress').value.trim();if(!v){alert('पहले पता या लोकेशन भरें।');return}window.open(v.startsWith('http')?v:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(v),'_blank')}
+function placeOrder(){
+ let name=document.getElementById('custName').value.trim(),phone=document.getElementById('custPhone').value.trim(),address=document.getElementById('custAddress').value.trim(),location=document.getElementById('custLocation').value.trim(),chosen=products.filter(p=>p.qty>0);
+ if(!name||!/^[6-9]\d{9}$/.test(phone)||!address){alert('ग्राहक का नाम, सही 10 अंकों का मोबाइल नंबर और पूरा पता भरें।');return}
+ if(!chosen.length){alert('मेन्यू से कम-से-कम एक आइटम की मात्रा चुनें।');return}
+ let out=chosen.find(p=>p.qty>p.stock);if(out){alert(out.name+' का स्टॉक पर्याप्त नहीं है।');return}
+ let lines=chosen.map(p=>({name:p.name,qty:p.qty,price:p.price,amount:p.qty*p.price})),total=lines.reduce((a,x)=>a+x.amount,0),d=new Date(),date=today(),time=d.toLocaleTimeString('hi-IN',{hour:'2-digit',minute:'2-digit'});
+ orders.push({id:Date.now(),name,phone,address,location,lines,total,date,time,status:'Pending'});
+ sales.push({date,time,items:lines.map(x=>x.name+' × '+x.qty).join(', '),total});
+ chosen.forEach(p=>{p.stock-=p.qty;p.qty=0});
+ ['custName','custPhone','custAddress','custLocation'].forEach(id=>document.getElementById(id).value='');
+ save();alert('K.G 26 में ऑर्डर दर्ज हो गया। कुल बिल: '+money(total));
+}
+function setStatus(id,status){let o=orders.find(x=>x.id===id);if(o){o.status=status;save()}}
+render();
+</script></body></html>
