@@ -34,16 +34,19 @@ button.gray{background:#eee;color:#333}button.green{background:#267447}button.sm
 <main>
 <div class="panel no-print" id="authPanel" style="margin-bottom:14px">
  <h2 style="margin-top:0">🔐 K.G26 लॉगिन</h2>
- <h3>Owner लॉगिन</h3><p class="muted">Owner अपने Firebase ईमेल और पासवर्ड से लॉगिन करें।</p>
+ <button class="gray" id="ownerReveal" onclick="toggleOwnerLogin()">Owner लॉगिन (छिपा हुआ)</button>
+ <section id="ownerLoginBox" style="display:none;margin-top:10px">
+ <h3>Owner लॉगिन</h3><p class="muted">यह केवल दुकान के Owner के लिए है। अपना पासवर्ड किसी को न दें।</p>
  <div class="formgrid"><input id="loginEmail" type="email" autocomplete="username" placeholder="Owner ईमेल"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="पासवर्ड"></div>
  <div class="actions"><button onclick="login()">Owner लॉगिन</button><button class="gray" onclick="logout()">लॉगआउट</button></div>
+ </section>
  <hr><h3>ग्राहक लॉगिन / नया अकाउंट</h3><p class="muted">SMS OTP की जरूरत नहीं। ग्राहक ईमेल और पासवर्ड से अकाउंट बना सकते हैं।</p>
  <input id="customerEmail" type="email" autocomplete="email" placeholder="ग्राहक ईमेल">
  <input id="customerPassword" type="password" autocomplete="new-password" placeholder="पासवर्ड (कम से कम 6 अक्षर)">
  <div class="actions"><button class="green" onclick="customerRegister()">नया ग्राहक अकाउंट बनाएँ</button><button onclick="customerLogin()">ग्राहक लॉगिन</button></div>
  <p id="authStatus" class="status">Firebase से कनेक्ट हो रहा है…</p><div id="staffInfo" class="muted"></div>
 </div>
-<div class="cards">
+<div class="cards" id="adminStats" style="display:none">
  <div class="card"><span>आज की बिक्री</span><b id="todaySales">₹0</b></div>
  <div class="card"><span>आज के ऑर्डर</span><b id="todayOrders">0</b></div>
  <div class="card"><span>कुल स्टॉक</span><b id="stockCount">0</b></div>
@@ -82,6 +85,12 @@ const today=()=>new Date().toLocaleDateString('en-CA');
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function status(t){document.getElementById('authStatus').textContent=t}
 function stopListeners(){unsubs.forEach(f=>f());unsubs=[]}
+function toggleOwnerLogin(){
+ const box=document.getElementById('ownerLoginBox');
+ const hidden=box.style.display==='none';
+ box.style.display=hidden?'block':'none';
+ document.getElementById('ownerReveal').textContent=hidden?'Owner लॉगिन बंद करें':'Owner लॉगिन (छिपा हुआ)';
+}
 async function login(){let email=document.getElementById('loginEmail').value.trim(),pass=document.getElementById('loginPassword').value;if(!email||!pass){status('ईमेल और पासवर्ड भरें।');return}try{await auth.signInWithEmailAndPassword(email,pass)}catch(e){status('लॉगिन नहीं हुआ: '+e.message)}}
 async function logout(){try{await auth.signOut();status('लॉगआउट हो गया।')}catch(e){status(e.message)}}
 async function customerRegister(){
@@ -104,7 +113,7 @@ async function customerLogin(){
 auth.onAuthStateChanged(async user=>{
  stopListeners();currentUser=user;role=null;products=[];orders=[];
  document.getElementById('staffInfo').textContent='';
- document.getElementById('adminRecords').style.display='none';document.getElementById('adminAddItem').style.display='none';
+ document.getElementById('adminRecords').style.display='none';document.getElementById('adminAddItem').style.display='none';document.getElementById('adminStats').style.display='none';
  if(!user){status('Owner या ग्राहक लॉगिन करें।');render();return;}
  status('अकाउंट प्रोफाइल जाँची जा रही है…');
  try{
@@ -119,7 +128,7 @@ auth.onAuthStateChanged(async user=>{
   if(!['owner','staff'].includes(role)){status('इस अकाउंट को अनुमति नहीं है।');role=null;render();return;}
   status('लॉगिन: '+user.email+' ('+(role==='owner'?'Owner':'Staff')+')');
   document.getElementById('staffInfo').textContent=role==='staff'?'Staff मोड':'Owner मोड';
-  document.getElementById('adminRecords').style.display='block';
+  document.getElementById('adminRecords').style.display='block';document.getElementById('adminStats').style.display='grid';
   listenData();
  }catch(e){status('प्रोफाइल पढ़ने में समस्या: '+e.message);render();}
 });
