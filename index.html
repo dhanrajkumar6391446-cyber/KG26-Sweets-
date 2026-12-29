@@ -34,7 +34,6 @@ button.gray{background:#eee;color:#333}button.green{background:#267447}button.sm
 <main>
 <div class="panel no-print" id="authPanel" style="margin-bottom:14px">
  <h2 style="margin-top:0">🔐 K.G26 लॉगिन</h2>
- <button class="gray" id="ownerReveal" onclick="toggleOwnerLogin()">Owner लॉगिन (छिपा हुआ)</button>
  <section id="ownerLoginBox" style="display:none;margin-top:10px">
  <h3>Owner लॉगिन</h3><p class="muted">यह केवल दुकान के Owner के लिए है। अपना पासवर्ड किसी को न दें।</p>
  <div class="formgrid"><input id="loginEmail" type="email" autocomplete="username" placeholder="Owner ईमेल"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="पासवर्ड"></div>
@@ -71,7 +70,7 @@ button.gray{background:#eee;color:#333}button.green{background:#267447}button.sm
 </div>
 <section id="adminRecords"><h2>ऑर्डर रिकॉर्ड</h2><div class="panel" id="orders">Owner लॉगिन के बाद दिखेंगे।</div>
 <h2>बिक्री का रिकॉर्ड</h2><div class="panel" id="history">Owner लॉगिन के बाद दिखेगा।</div></section>
-<p class="muted">डेटा Firebase Firestore में साझा होता है। ग्राहक OTP से ऑर्डर कर सकते हैं। वास्तविक सुरक्षा Firestore Rules से तय होगी। ग्राहक ऑर्डर से स्टॉक अपने-आप कम नहीं होता; Owner स्टॉक अपडेट करेगा।</p>
+<p class="muted">डेटा Firebase Firestore में साझा होता है। ग्राहक ईमेल और पासवर्ड से लॉगिन करते हैं। वास्तविक सुरक्षा Firestore Rules से तय होगी। ग्राहक ऑर्डर से स्टॉक अपने-आप कम नहीं होता; Owner स्टॉक अपडेट करेगा।</p>
 </main>
 <script>
 const firebaseConfig={apiKey:"AIzaSyARHAd7ehc92Wl_e39cxJrPCZNP465U3wc",authDomain:"kg26-fb745.firebaseapp.com",projectId:"kg26-fb745",storageBucket:"kg26-fb745.firebasestorage.app",messagingSenderId:"730537962338",appId:"1:730537962338:web:8d9f879b91f82057f65a3b",measurementId:"G-81J52PYWGC"};
@@ -85,12 +84,12 @@ const today=()=>new Date().toLocaleDateString('en-CA');
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function status(t){document.getElementById('authStatus').textContent=t}
 function stopListeners(){unsubs.forEach(f=>f());unsubs=[]}
-function toggleOwnerLogin(){
+function showOwnerLogin(){
  const box=document.getElementById('ownerLoginBox');
- const hidden=box.style.display==='none';
- box.style.display=hidden?'block':'none';
- document.getElementById('ownerReveal').textContent=hidden?'Owner लॉगिन बंद करें':'Owner लॉगिन (छिपा हुआ)';
+ box.style.display=(location.hash==='#owner-login')?'block':'none';
 }
+window.addEventListener('hashchange',showOwnerLogin);
+showOwnerLogin();
 async function login(){let email=document.getElementById('loginEmail').value.trim(),pass=document.getElementById('loginPassword').value;if(!email||!pass){status('ईमेल और पासवर्ड भरें।');return}try{await auth.signInWithEmailAndPassword(email,pass)}catch(e){status('लॉगिन नहीं हुआ: '+e.message)}}
 async function logout(){try{await auth.signOut();status('लॉगआउट हो गया।')}catch(e){status(e.message)}}
 async function customerRegister(){
