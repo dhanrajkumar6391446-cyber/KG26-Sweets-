@@ -11,23 +11,23 @@
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#fff8ef;color:#292929}
-header{background:#8b251d;color:white;padding:17px;text-align:center}
-header h2{margin:0}
-nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;background:white;position:sticky;top:0}
-button{background:#8b251d;color:white;border:0;border-radius:8px;padding:11px 15px;cursor:pointer}
-button.secondary{background:#555}
-button.green{background:#16834b}
-button.red{background:#c0392b}
-main{max-width:950px;margin:auto;padding:15px}
-.card{background:white;border-radius:12px;padding:15px;margin-bottom:14px;box-shadow:0 2px 9px #0001}
-input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}
-.product img{width:100%;height:150px;object-fit:cover;border-radius:9px;background:#eee}
-.price{color:#16834b;font-size:20px;font-weight:bold}
+body{margin:0;font-family:Arial;background:#fff8ef;color:#292929}
+header{background:#8b251d;color:white;text-align:center;padding:18px}
+nav{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;background:white;padding:12px;position:sticky;top:0;z-index:2}
+button{background:#8b251d;color:white;border:0;border-radius:8px;padding:11px 14px;margin:3px;cursor:pointer}
+.green{background:#16834b}
+.red{background:#c0392b}
+.secondary{background:#555}
+main{max-width:950px;margin:auto;padding:14px}
+.card{background:white;padding:15px;border-radius:12px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+input,textarea{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+.product img{width:100%;height:160px;object-fit:cover;border-radius:8px}
+.price{font-size:20px;font-weight:bold;color:#16834b}
 .hidden{display:none}
-.small{color:#666;font-size:13px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.small{font-size:13px;color:#666}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.preview{width:160px;height:130px;object-fit:cover;border-radius:9px;display:none}
 footer{text-align:center;padding:20px;color:#777}
 </style>
 </head>
@@ -36,8 +36,8 @@ footer{text-align:center;padding:20px;color:#777}
 
 <header>
 <h2>🍬 K.G26</h2>
-<div>Sweets & Snacks</div>
-<p>Welcome to K.G26</p>
+<h3>Sweets & Snacks</h3>
+Welcome to K.G26
 </header>
 
 <nav>
@@ -51,9 +51,8 @@ footer{text-align:center;padding:20px;color:#777}
 <main>
 
 <section id="loginPage" class="card">
-<h2>Welcome to K.G26</h2>
-<p>Customer Login / Registration</p>
-<input id="email" type="email" placeholder="Enter Gmail">
+<h2>Customer Login / Registration</h2>
+<input id="email" type="email" placeholder="Email / Gmail">
 <input id="password" type="password" placeholder="Password (minimum 6 characters)">
 <button onclick="login()">Login</button>
 <button class="green" onclick="register()">Create Account</button>
@@ -62,7 +61,7 @@ footer{text-align:center;padding:20px;color:#777}
 
 <section id="home" class="hidden">
 <div class="card">
-<h2>Welcome to K.G26 Sweets & Snacks 🍭</h2>
+<h2>Welcome to K.G26 🍭</h2>
 <p>Fresh sweets and delicious snacks.</p>
 <p id="welcome"></p>
 <input id="search" placeholder="Search products..." oninput="renderProducts()">
@@ -75,10 +74,15 @@ footer{text-align:center;padding:20px;color:#777}
 <h2>🛒 Your Cart</h2>
 <div id="cartItems"></div>
 <h3 id="cartTotal">Total: ₹0</h3>
+
 <h3>Delivery Details</h3>
 <input id="customerName" placeholder="Your Name">
-<input id="phone" placeholder="Mobile Number">
+<input id="phone" type="tel" placeholder="Mobile Number">
 <textarea id="address" placeholder="Delivery Address"></textarea>
+
+<button class="green" onclick="getLocation()">📍 Choose My Delivery Location</button>
+<p id="locationMessage" class="small">Location not selected.</p>
+
 <button class="green" onclick="placeOrder()">Place Order</button>
 <p id="orderMessage"></p>
 </div>
@@ -87,34 +91,38 @@ footer{text-align:center;padding:20px;color:#777}
 <section id="orders" class="hidden">
 <div class="card">
 <h2>My Orders</h2>
-<div id="myOrders">Please login first.</div>
+<div id="myOrders"></div>
 </div>
 </section>
 
 <section id="owner" class="hidden">
 <div id="ownerLogin" class="card">
 <h2>Owner Dashboard</h2>
-<p>Owner account से Login करें।</p>
+<p>Owner account से login करें।</p>
 </div>
 
 <div id="ownerPanel" class="hidden">
+
 <div class="card">
 <h2>📊 Owner Dashboard</h2>
-<div class="row">
-<div>Products: <b id="productCount">0</b></div>
-<div>Orders: <b id="orderCount">0</b></div>
-</div>
+Products: <b id="productCount">0</b>
+<br>Orders: <b id="orderCount">0</b>
 </div>
 
 <div class="card">
-<h3>Add / Edit Product</h3>
+<h3>➕ Add / Edit Product</h3>
 <input id="editId" type="hidden">
 <input id="pName" placeholder="Product Name">
-<input id="pPrice" type="number" placeholder="Price ₹">
-<input id="pImage" placeholder="Product Image URL">
+<input id="pPrice" type="number" min="0" placeholder="Price ₹">
 <textarea id="pDescription" placeholder="Product Description"></textarea>
+
+<label><b>Choose Product Photo</b></label>
+<input id="pImageFile" type="file" accept="image/*" capture="environment">
+<img id="imagePreview" class="preview">
+
 <button class="green" onclick="saveProduct()">Save Product</button>
 <button class="secondary" onclick="clearProductForm()">Clear</button>
+<p class="small">छोटी फोटो चुनें। फोटो compress करके Firestore में सेव होगी।</p>
 </div>
 
 <div class="card">
@@ -126,69 +134,89 @@ footer{text-align:center;padding:20px;color:#777}
 <h3>All Customer Orders</h3>
 <div id="allOrders"></div>
 </div>
+
 </div>
 </section>
 
 </main>
 
-<footer>
-© 2026 K.G26 Sweets & Snacks
-</footer>
+<footer>© 2026 K.G26 Sweets & Snacks</footer>
 
 <script>
 
-// ===================================
 // FIREBASE CONFIGURATION
-// ===================================
 
 const firebaseConfig = {
-  apiKey: "AIzaSyARHAd7ehc92Wl_e39cxJrPCZNP465U3wc",
-  authDomain: "kg26-fb745.firebaseapp.com",
-  projectId: "kg26-fb745",
-  storageBucket: "kg26-fb745.firebasestorage.app",
-  messagingSenderId: "730537962338",
-  appId: "1:730537962338:web:8d9f879b91f82057f65a3b",
-  measurementId: "G-81J52PYWGC"
+ apiKey:"AIzaSyARHAd7ehc92Wl_e39cxJrPCZNP465U3wc",
+ authDomain:"kg26-fb745.firebaseapp.com",
+ projectId:"kg26-fb745",
+ storageBucket:"kg26-fb745.firebasestorage.app",
+ messagingSenderId:"730537962338",
+ appId:"1:730537962338:web:8d9f879b91f82057f65a3b",
+ measurementId:"G-81J52PYWGC"
 };
 
 firebase.initializeApp(firebaseConfig);
 
-const auth = firebase.auth();
-const db = firebase.firestore();
+const auth=firebase.auth();
+const db=firebase.firestore();
 
-const OWNER_UID = "kOJvCCuvuGd0plfIN47HxsrFRI43";
+const OWNER_UID="kOJvCCuvuGd0plfIN47HxsrFRI43";
 
-let currentUser = null;
-let products = [];
-let cart = [];
-let unsubscribeProducts = null;
+let currentUser=null;
+let products=[];
+let cart=[];
+let selectedImage="";
+let deliveryLocation=null;
+let unsubscribeProducts=null;
 
 function money(n){
- return "₹" + Number(n || 0).toLocaleString("en-IN");
+ return "₹"+Number(n||0).toLocaleString("en-IN");
 }
 
-function showPage(id){
- ["home","cart","orders","owner"].forEach(x=>{
-  document.getElementById(x).classList.add("hidden");
- });
- document.getElementById(id).classList.remove("hidden");
-
- if(id==="cart") renderCart();
- if(id==="orders") loadMyOrders();
- if(id==="owner") checkOwner();
+function escapeHTML(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
 }
 
 function message(id,text){
  document.getElementById(id).textContent=text;
 }
 
-// AUTHENTICATION
+function showPage(id){
+ if(!currentUser && id!=="home"){
+  showLogin();
+  return;
+ }
+
+ ["home","cart","orders","owner"].forEach(x=>{
+  document.getElementById(x).classList.add("hidden");
+ });
+
+ document.getElementById(id).classList.remove("hidden");
+
+ if(id==="cart")renderCart();
+ if(id==="orders")loadMyOrders();
+ if(id==="owner")checkOwner();
+}
+
+function showLogin(){
+ document.getElementById("loginPage").classList.remove("hidden");
+ ["home","cart","orders","owner"].forEach(id=>{
+  document.getElementById(id).classList.add("hidden");
+ });
+}
+
+// LOGIN
 
 async function login(){
  try{
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
-  await auth.signInWithEmailAndPassword(email,password);
+  await auth.signInWithEmailAndPassword(
+   document.getElementById("email").value.trim(),
+   document.getElementById("password").value
+  );
  }catch(e){
   message("authMessage",e.message);
  }
@@ -202,8 +230,8 @@ async function register(){
   const result=await auth.createUserWithEmailAndPassword(email,password);
 
   await db.collection("users").doc(result.user.uid).set({
-   role:"customer",
    email:email,
+   role:"customer",
    createdAt:firebase.firestore.FieldValue.serverTimestamp()
   });
 
@@ -214,21 +242,10 @@ async function register(){
 }
 
 async function logout(){
- try{
-  await auth.signOut();
-  cart=[];
-  updateCartCount();
-  showLogin();
- }catch(e){
-  alert(e.message);
- }
-}
-
-function showLogin(){
- document.getElementById("loginPage").classList.remove("hidden");
- ["home","cart","orders","owner"].forEach(id=>{
-  document.getElementById(id).classList.add("hidden");
- });
+ await auth.signOut();
+ cart=[];
+ updateCartCount();
+ showLogin();
 }
 
 auth.onAuthStateChanged(async user=>{
@@ -241,23 +258,8 @@ auth.onAuthStateChanged(async user=>{
 
  document.getElementById("loginPage").classList.add("hidden");
 
- try{
-  const ref=db.collection("users").doc(user.uid);
-  const profile=await ref.get();
-
-  if(!profile.exists && user.uid!==OWNER_UID){
-   await ref.set({
-    role:"customer",
-    email:user.email || "",
-    createdAt:firebase.firestore.FieldValue.serverTimestamp()
-   });
-  }
- }catch(e){
-  alert("Profile error: "+e.message);
- }
-
  document.getElementById("welcome").textContent=
-  "Welcome, "+(user.email || "Customer");
+  "Welcome, "+(user.email||"Customer");
 
  showPage("home");
  listenProducts();
@@ -266,7 +268,7 @@ auth.onAuthStateChanged(async user=>{
 // PRODUCTS
 
 function listenProducts(){
- if(unsubscribeProducts) unsubscribeProducts();
+ if(unsubscribeProducts)unsubscribeProducts();
 
  unsubscribeProducts=db.collection("products").onSnapshot(snapshot=>{
   products=snapshot.docs.map(doc=>({
@@ -277,20 +279,18 @@ function listenProducts(){
   renderOwnerProducts();
 
   document.getElementById("productCount").textContent=products.length;
- },error=>{
-  alert("Product error: "+error.message);
- });
+ },e=>alert("Product error: "+e.message));
 }
 
 function renderProducts(){
  const area=document.getElementById("products");
- const search=(document.getElementById("search")?.value || "").toLowerCase();
-
- const filtered=products.filter(p=>
-  (p.name || "").toLowerCase().includes(search)
- );
+ const search=(document.getElementById("search").value||"").toLowerCase();
 
  area.innerHTML="";
+
+ const filtered=products.filter(p=>
+  (p.name||"").toLowerCase().includes(search)
+ );
 
  if(!filtered.length){
   area.innerHTML="<div class='card'>No products available.</div>";
@@ -298,30 +298,39 @@ function renderProducts(){
  }
 
  filtered.forEach(p=>{
-  area.innerHTML+=`
-   <div class="card product">
-    <img src="${escapeHTML(p.image || '')}"
-     onerror="this.src='https://placehold.co/400x200?text=K.G26'">
-    <h3>${escapeHTML(p.name || '')}</h3>
-    <p>${escapeHTML(p.description || '')}</p>
-    <div class="price">${money(p.price)}</div>
-    <button onclick="addCart('${p.id}')">Add to Cart</button>
-   </div>`;
- });
-}
+  const card=document.createElement("div");
+  card.className="card product";
 
-function escapeHTML(value){
- return String(value).replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
+  const img=document.createElement("img");
+  img.src=p.image||"https://placehold.co/400x200?text=K.G26";
+  img.alt=p.name||"Product";
+
+  const h=document.createElement("h3");
+  h.textContent=p.name||"";
+
+  const desc=document.createElement("p");
+  desc.textContent=p.description||"";
+
+  const price=document.createElement("div");
+  price.className="price";
+  price.textContent=money(p.price);
+
+  const btn=document.createElement("button");
+  btn.textContent="Add to Cart";
+  btn.onclick=()=>addCart(p.id);
+
+  card.append(img,h,desc,price,btn);
+  area.appendChild(card);
+ });
 }
 
 function addCart(id){
  const p=products.find(x=>x.id===id);
- if(!p) return;
+ if(!p)return;
 
  const item=cart.find(x=>x.id===id);
- if(item) item.qty++;
+
+ if(item)item.qty++;
  else cart.push({
   id:p.id,
   name:p.name,
@@ -348,28 +357,40 @@ function renderCart(){
  cart.forEach((item,i)=>{
   total+=item.price*item.qty;
 
-  area.innerHTML+=`
-   <div class="card">
-    <div class="row">
-     <div>
-      <b>${escapeHTML(item.name)}</b>
-      <p>${money(item.price)} × ${item.qty}</p>
-     </div>
-     <div>
-      <button onclick="changeQty(${i},1)">+</button>
-      <button class="secondary" onclick="changeQty(${i},-1)">-</button>
-      <button class="red" onclick="removeCart(${i})">Remove</button>
-     </div>
-    </div>
-   </div>`;
+  const div=document.createElement("div");
+  div.className="card";
+
+  const name=document.createElement("b");
+  name.textContent=item.name;
+
+  const info=document.createElement("p");
+  info.textContent=money(item.price)+" × "+item.qty;
+
+  const plus=document.createElement("button");
+  plus.textContent="+";
+  plus.onclick=()=>changeQty(i,1);
+
+  const minus=document.createElement("button");
+  minus.textContent="-";
+  minus.className="secondary";
+  minus.onclick=()=>changeQty(i,-1);
+
+  const remove=document.createElement("button");
+  remove.textContent="Remove";
+  remove.className="red";
+  remove.onclick=()=>removeCart(i);
+
+  div.append(name,info,plus,minus,remove);
+  area.appendChild(div);
  });
 
- document.getElementById("cartTotal").textContent="Total: "+money(total);
+ document.getElementById("cartTotal").textContent=
+  "Total: "+money(total);
 }
 
 function changeQty(i,n){
  cart[i].qty+=n;
- if(cart[i].qty<=0) cart.splice(i,1);
+ if(cart[i].qty<=0)cart.splice(i,1);
  updateCartCount();
  renderCart();
 }
@@ -380,16 +401,46 @@ function removeCart(i){
  renderCart();
 }
 
+// DELIVERY LOCATION
+
+function getLocation(){
+ if(!navigator.geolocation){
+  return alert("Location is not supported.");
+ }
+
+ message("locationMessage","Getting your location...");
+
+ navigator.geolocation.getCurrentPosition(position=>{
+  deliveryLocation={
+   lat:position.coords.latitude,
+   lng:position.coords.longitude
+  };
+
+  message("locationMessage","Location selected successfully!");
+ },error=>{
+  message("locationMessage","Location unavailable: "+error.message);
+ },{
+  enableHighAccuracy:true,
+  timeout:15000
+ });
+}
+
+// PLACE ORDER
+
 async function placeOrder(){
- if(!currentUser) return alert("Please login first.");
- if(!cart.length) return alert("Your cart is empty.");
+ if(!currentUser)return alert("Please login.");
+ if(!cart.length)return alert("Your cart is empty.");
 
  const name=document.getElementById("customerName").value.trim();
  const phone=document.getElementById("phone").value.trim();
  const address=document.getElementById("address").value.trim();
 
- if(!name || !phone || !address){
-  return alert("Please fill all delivery details.");
+ if(!name||!phone||!address){
+  return alert("Fill all delivery details.");
+ }
+
+ if(!deliveryLocation){
+  return alert("Please select delivery location.");
  }
 
  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
@@ -410,6 +461,7 @@ async function placeOrder(){
    lines:lines,
    total:total,
    status:"pending",
+   location:deliveryLocation,
    createdAt:firebase.firestore.FieldValue.serverTimestamp()
   });
 
@@ -427,18 +479,11 @@ async function placeOrder(){
 
 async function loadMyOrders(){
  const area=document.getElementById("myOrders");
-
- if(!currentUser){
-  area.textContent="Please login first.";
-  return;
- }
-
  area.textContent="Loading orders...";
 
  try{
   const snap=await db.collection("orders")
-   .where("userId","==",currentUser.uid)
-   .get();
+   .where("userId","==",currentUser.uid).get();
 
   area.innerHTML="";
 
@@ -449,17 +494,30 @@ async function loadMyOrders(){
 
   snap.forEach(doc=>{
    const o=doc.data();
+   const div=document.createElement("div");
+   div.className="card";
 
-   area.innerHTML+=`
-    <div class="card">
-     <b>Order #${doc.id}</b>
-     <p>Total: ${money(o.total)}</p>
-     <p>Status: <b>${escapeHTML(o.status || "pending")}</b></p>
-     <p>${escapeHTML(o.address || "")}</p>
-     <p>${(o.lines || []).map(x=>
-      escapeHTML(x.name)+" × "+x.qty
-     ).join("<br>")}</p>
-    </div>`;
+   const title=document.createElement("b");
+   title.textContent="Order #"+doc.id;
+
+   const total=document.createElement("p");
+   total.textContent="Total: "+money(o.total);
+
+   const status=document.createElement("p");
+   status.textContent="Status: "+(o.status||"pending");
+
+   div.append(title,total,status);
+
+   if(o.location){
+    const a=document.createElement("a");
+    a.href=`https://www.google.com/maps?q=${o.location.lat},${o.location.lng}`;
+    a.target="_blank";
+    a.rel="noopener";
+    a.textContent="View Delivery Location";
+    div.appendChild(a);
+   }
+
+   area.appendChild(div);
   });
 
  }catch(e){
@@ -467,33 +525,89 @@ async function loadMyOrders(){
  }
 }
 
-// OWNER DASHBOARD
+// OWNER ACCESS
 
 function checkOwner(){
- const allowed=currentUser && currentUser.uid===OWNER_UID;
+ const allowed=currentUser&&currentUser.uid===OWNER_UID;
 
  document.getElementById("ownerLogin").classList.toggle("hidden",!!allowed);
  document.getElementById("ownerPanel").classList.toggle("hidden",!allowed);
 
- if(allowed) loadAllOrders();
+ if(allowed)loadAllOrders();
 }
 
+// IMAGE COMPRESSION
+
+document.getElementById("pImageFile").addEventListener("change",function(){
+ const file=this.files[0];
+ if(!file)return;
+
+ if(!file.type.startsWith("image/")){
+  return alert("Please select an image.");
+ }
+
+ const reader=new FileReader();
+
+ reader.onload=()=>{
+  const img=new Image();
+
+  img.onload=()=>{
+   const canvas=document.createElement("canvas");
+   const scale=Math.min(1,400/Math.max(img.width,img.height));
+
+   canvas.width=Math.round(img.width*scale);
+   canvas.height=Math.round(img.height*scale);
+
+   canvas.getContext("2d").drawImage(
+    img,0,0,canvas.width,canvas.height
+   );
+
+   selectedImage=canvas.toDataURL("image/jpeg",0.45);
+
+   if(selectedImage.length>650000){
+    selectedImage="";
+    alert("Choose a smaller photo.");
+    return;
+   }
+
+   const preview=document.getElementById("imagePreview");
+   preview.src=selectedImage;
+   preview.style.display="block";
+  };
+
+  img.src=reader.result;
+ };
+
+ reader.readAsDataURL(file);
+});
+
+// SAVE PRODUCT
+
 async function saveProduct(){
- if(!currentUser || currentUser.uid!==OWNER_UID){
+ if(!currentUser||currentUser.uid!==OWNER_UID){
   return alert("Owner only!");
  }
 
  const id=document.getElementById("editId").value;
  const name=document.getElementById("pName").value.trim();
  const price=Number(document.getElementById("pPrice").value);
- const image=document.getElementById("pImage").value.trim();
  const description=document.getElementById("pDescription").value.trim();
 
- if(!name || !Number.isFinite(price) || price<0){
-  return alert("Enter a valid name and price.");
+ if(!name||!Number.isFinite(price)||price<0){
+  return alert("Enter valid product name and price.");
  }
 
- const data={name,price,image,description};
+ if(!selectedImage&&!id){
+  return alert("Please choose a product photo.");
+ }
+
+ const data={
+  name,
+  price,
+  description
+ };
+
+ if(selectedImage)data.image=selectedImage;
 
  try{
   if(id){
@@ -505,51 +619,72 @@ async function saveProduct(){
   clearProductForm();
   alert("Product saved successfully!");
  }catch(e){
-  alert(e.message);
+  alert("Save failed: "+e.message);
  }
 }
 
 function renderOwnerProducts(){
  const area=document.getElementById("ownerProducts");
- if(!area) return;
+ if(!area)return;
 
  area.innerHTML="";
 
  products.forEach(p=>{
-  area.innerHTML+=`
-   <div class="card">
-    <b>${escapeHTML(p.name)}</b>
-    <p>${money(p.price)}</p>
-    <button onclick="editProduct('${p.id}')">Edit</button>
-    <button class="red" onclick="deleteProduct('${p.id}')">Delete</button>
-   </div>`;
+  const div=document.createElement("div");
+  div.className="card";
+
+  const title=document.createElement("b");
+  title.textContent=p.name;
+
+  const price=document.createElement("p");
+  price.textContent=money(p.price);
+
+  const edit=document.createElement("button");
+  edit.textContent="Edit";
+  edit.onclick=()=>editProduct(p.id);
+
+  const del=document.createElement("button");
+  del.textContent="Delete";
+  del.className="red";
+  del.onclick=()=>deleteProduct(p.id);
+
+  div.append(title,price,edit,del);
+  area.appendChild(div);
  });
 }
 
 function editProduct(id){
- if(!currentUser || currentUser.uid!==OWNER_UID) return;
+ if(!currentUser||currentUser.uid!==OWNER_UID)return;
 
  const p=products.find(x=>x.id===id);
- if(!p) return;
+ if(!p)return;
 
  document.getElementById("editId").value=id;
- document.getElementById("pName").value=p.name || "";
- document.getElementById("pPrice").value=p.price || "";
- document.getElementById("pImage").value=p.image || "";
- document.getElementById("pDescription").value=p.description || "";
+ document.getElementById("pName").value=p.name||"";
+ document.getElementById("pPrice").value=p.price??"";
+ document.getElementById("pDescription").value=p.description||"";
+
+ selectedImage=p.image||"";
+
+ const preview=document.getElementById("imagePreview");
+ preview.src=selectedImage;
+ preview.style.display=selectedImage?"block":"none";
 
  document.getElementById("owner").scrollIntoView();
 }
 
 function clearProductForm(){
- ["editId","pName","pPrice","pImage","pDescription"].forEach(id=>{
+ ["editId","pName","pPrice","pDescription","pImageFile"].forEach(id=>{
   document.getElementById(id).value="";
  });
+
+ selectedImage="";
+ document.getElementById("imagePreview").style.display="none";
 }
 
 async function deleteProduct(id){
- if(!currentUser || currentUser.uid!==OWNER_UID) return;
- if(!confirm("Delete this product?")) return;
+ if(!currentUser||currentUser.uid!==OWNER_UID)return;
+ if(!confirm("Delete this product?"))return;
 
  try{
   await db.collection("products").doc(id).delete();
@@ -558,18 +693,17 @@ async function deleteProduct(id){
  }
 }
 
-// OWNER ORDER MANAGEMENT
+// OWNER ORDERS
 
 async function loadAllOrders(){
- if(!currentUser || currentUser.uid!==OWNER_UID) return;
+ if(!currentUser||currentUser.uid!==OWNER_UID)return;
 
  const area=document.getElementById("allOrders");
  area.textContent="Loading orders...";
 
  try{
   const snap=await db.collection("orders")
-   .orderBy("createdAt","desc")
-   .get();
+   .orderBy("createdAt","desc").get();
 
   document.getElementById("orderCount").textContent=snap.size;
   area.innerHTML="";
@@ -581,26 +715,43 @@ async function loadAllOrders(){
 
   snap.forEach(doc=>{
    const o=doc.data();
+   const div=document.createElement("div");
+   div.className="card";
 
-   const select=`
-    <select onchange="changeStatus('${doc.id}',this.value)">
-     ${["pending","confirmed","preparing","ready","delivered","cancelled"]
-       .map(s=>`<option value="${s}" ${o.status===s?"selected":""}>${s}</option>`).join("")}
-    </select>`;
+   const title=document.createElement("b");
+   title.textContent="Order #"+doc.id;
 
-   area.innerHTML+=`
-    <div class="card">
-     <b>Order #${doc.id}</b>
-     <p>Customer: ${escapeHTML(o.customerName || "")}</p>
-     <p>Phone: ${escapeHTML(o.phone || "")}</p>
-     <p>Address: ${escapeHTML(o.address || "")}</p>
-     <p>Amount: ${money(o.total)}</p>
-     <p>${(o.lines || []).map(x=>
-      escapeHTML(x.name)+" × "+x.qty
-     ).join("<br>")}</p>
-     <label>Status</label>
-     ${select}
-    </div>`;
+   const details=document.createElement("p");
+   details.textContent=
+    "Customer: "+(o.customerName||"")+
+    "\nPhone: "+(o.phone||"")+
+    "\nAddress: "+(o.address||"")+
+    "\nAmount: "+money(o.total);
+
+   const map=document.createElement("a");
+
+   if(o.location){
+    map.href=`https://www.google.com/maps?q=${o.location.lat},${o.location.lng}`;
+    map.target="_blank";
+    map.rel="noopener";
+    map.textContent="📍 Open Customer Location in Maps";
+   }
+
+   const select=document.createElement("select");
+
+   ["pending","confirmed","preparing","ready","delivered","cancelled"]
+   .forEach(s=>{
+    const option=document.createElement("option");
+    option.value=s;
+    option.textContent=s;
+    option.selected=o.status===s;
+    select.appendChild(option);
+   });
+
+   select.onchange=()=>changeStatus(doc.id,select.value);
+
+   div.append(title,details,map,document.createElement("br"),select);
+   area.appendChild(div);
   });
 
  }catch(e){
@@ -609,7 +760,7 @@ async function loadAllOrders(){
 }
 
 async function changeStatus(id,status){
- if(!currentUser || currentUser.uid!==OWNER_UID) return;
+ if(!currentUser||currentUser.uid!==OWNER_UID)return;
 
  try{
   await db.collection("orders").doc(id).update({status});
