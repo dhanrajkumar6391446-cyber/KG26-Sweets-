@@ -1,66 +1,642 @@
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K.G26 Sweets & Snacks</title>
 
-    function signedIn() {
-      return request.auth != null;
-    }
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
-    function isOwner() {
-      return signedIn()
-        && request.auth.uid == "kOJvCCuvuGd0plfIN47HxsrFRI43";
-    }
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fff8ef;color:#292929}
+header{background:#8b251d;color:white;padding:17px;text-align:center}
+header h2{margin:0}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;background:white;position:sticky;top:0}
+button{background:#8b251d;color:white;border:0;border-radius:8px;padding:11px 15px;cursor:pointer}
+button.secondary{background:#555}
+button.green{background:#16834b}
+button.red{background:#c0392b}
+button:disabled{opacity:.5}
+main{max-width:950px;margin:auto;padding:15px}
+.card{background:white;border-radius:12px;padding:15px;margin-bottom:14px;box-shadow:0 2px 9px #0001}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}
+.product img{width:100%;height:150px;object-fit:cover;border-radius:9px;background:#eee}
+.price{color:#16834b;font-size:20px;font-weight:bold}
+.hidden{display:none}
+.small{color:#666;font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+footer{text-align:center;padding:20px;color:#777}
+</style>
+</head>
 
-    function isStaff() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "staff";
-    }
+<body>
 
-    function isCustomer() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "customer";
-    }
+<header>
+<h2>🍬 K.G26</h2>
+<div>Sweets & Snacks</div>
+<p>Welcome to K.G26</p>
+</header>
 
-    // PRODUCTS
-    match /products/{productId} {
-      allow read: if isOwner() || isStaff();
-      allow write: if isOwner();
-    }
+<nav>
+<button onclick="showPage('home')">Home</button>
+<button onclick="showPage('cart')">🛒 Cart (<span id="cartCount">0</span>)</button>
+<button onclick="showPage('orders')">My Orders</button>
+<button onclick="showPage('owner')">Owner</button>
+<button class="secondary" onclick="logout()">Logout</button>
+</nav>
 
-    // ORDERS
-    match /orders/{orderId} {
-      allow read: if isOwner() || isStaff();
+<main>
 
-      allow create: if isOwner() || isStaff() ||
-        (isCustomer()
-        && request.resource.data.userId == request.auth.uid);
+<section id="loginPage" class="card">
+<h2>Welcome to K.G26</h2>
+<p>Customer Login / Registration</p>
+<input id="email" type="email" placeholder="Enter Gmail">
+<input id="password" type="password" placeholder="Password (minimum 6 characters)">
+<button onclick="login()">Login</button>
+<button class="green" onclick="register()">Create Account</button>
+<p id="authMessage" class="small"></p>
+</section>
 
-      allow update: if isOwner() ||
-        (isStaff()
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['status']));
+<section id="home" class="hidden">
+<div class="card">
+<h2>Welcome to K.G26 Sweets & Snacks 🍭</h2>
+<p>Fresh sweets and delicious snacks.</p>
+<p id="welcome"></p>
+<input id="search" placeholder="Search products..." oninput="renderProducts()">
+</div>
+<div id="products" class="grid"></div>
+</section>
 
-      allow delete: if isOwner();
-    }
+<section id="cart" class="hidden">
+<div class="card">
+<h2>🛒 Your Cart</h2>
+<div id="cartItems"></div>
+<h3 id="cartTotal">Total: ₹0</h3>
+<h3>Delivery Details</h3>
+<input id="customerName" placeholder="Your Name">
+<input id="phone" placeholder="Mobile Number">
+<textarea id="address" placeholder="Delivery Address"></textarea>
+<button class="green" onclick="placeOrder()">Place Order</button>
+<p id="orderMessage"></p>
+</div>
+</section>
 
-    // USERS
-    match /users/{userId} {
+<section id="orders" class="hidden">
+<div class="card">
+<h2>My Orders</h2>
+<div id="myOrders">Please login first.</div>
+</div>
+</section>
 
-      allow read: if isOwner() ||
-        (signedIn() && request.auth.uid == userId);
+<section id="owner" class="hidden">
+<div id="ownerLogin" class="card">
+<h2>Owner Dashboard</h2>
+<p>Owner account से Login करें।</p>
+</div>
 
-      // Customer can create only their own customer profile
-      allow create: if isOwner() ||
-        (signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.role == "customer");
+<div id="ownerPanel" class="hidden">
+<div class="card">
+<h2>📊 Owner Dashboard</h2>
+<div class="row">
+<div>Products: <b id="productCount">0</b></div>
+<div>Orders: <b id="orderCount">0</b></div>
+</div>
+</div>
 
-      // Customer cannot change their own role
-      allow update: if isOwner();
+<div class="card">
+<h3>Add / Edit Product</h3>
+<input id="editId" type="hidden">
+<input id="pName" placeholder="Product Name">
+<input id="pPrice" type="number" placeholder="Price ₹">
+<input id="pImage" placeholder="Product Image URL">
+<textarea id="pDescription" placeholder="Product Description"></textarea>
+<button class="green" onclick="saveProduct()">Save Product</button>
+<button class="secondary" onclick="clearProductForm()">Clear</button>
+</div>
 
-      allow delete: if isOwner();
-    }
-  }
+<div class="card">
+<h3>Manage Products</h3>
+<div id="ownerProducts"></div>
+</div>
+
+<div class="card">
+<h3>All Customer Orders</h3>
+<div id="allOrders"></div>
+</div>
+</div>
+</section>
+
+</main>
+
+<footer>
+© 2026 K.G26 Sweets & Snacks
+</footer>
+
+<script>
+// ===================================
+// FIREBASE CONFIGURATION
+// अपने Firebase Web App की जानकारी डालें
+// ===================================
+
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_WEB_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_FIREBASE_APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// आपका पहले से निर्धारित Owner UID
+const OWNER_UID = "kOJvCCuvuGd0plfIN47HxsrFRI43";
+
+let currentUser = null;
+let products = [];
+let cart = [];
+let unsubscribeProducts = null;
+let unsubscribeOrders = null;
+
+function money(n){
+ return "₹" + Number(n || 0).toLocaleString("en-IN");
 }
+
+function showPage(id){
+ ["home","cart","orders","owner"].forEach(x=>{
+   document.getElementById(x).classList.add("hidden");
+ });
+ document.getElementById(id).classList.remove("hidden");
+
+ if(id==="cart") renderCart();
+ if(id==="orders") loadMyOrders();
+ if(id==="owner") checkOwner();
+}
+
+function message(id,text){
+ document.getElementById(id).textContent=text;
+}
+
+// ===================================
+// AUTHENTICATION
+// ===================================
+
+async function login(){
+ try{
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+
+  await auth.signInWithEmailAndPassword(email,password);
+ }catch(e){
+  message("authMessage",e.message);
+ }
+}
+
+async function register(){
+ try{
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+
+  const result=await auth.createUserWithEmailAndPassword(email,password);
+
+  await db.collection("users").doc(result.user.uid).set({
+   role:"customer",
+   email:email,
+   createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+
+  alert("Account created successfully!");
+ }catch(e){
+  message("authMessage",e.message);
+ }
+}
+
+async function logout(){
+ try{
+  await auth.signOut();
+  cart=[];
+  showLogin();
+ }catch(e){
+  alert(e.message);
+ }
+}
+
+function showLogin(){
+ document.getElementById("loginPage").classList.remove("hidden");
+ ["home","cart","orders","owner"].forEach(id=>{
+  document.getElementById(id).classList.add("hidden");
+ });
+}
+
+auth.onAuthStateChanged(async user=>{
+ currentUser=user;
+
+ if(!user){
+  showLogin();
+  return;
+ }
+
+ document.getElementById("loginPage").classList.add("hidden");
+
+ // Customer profile: only create if missing.
+ try{
+  const ref=db.collection("users").doc(user.uid);
+  const profile=await ref.get();
+
+  if(!profile.exists && user.uid!==OWNER_UID){
+   await ref.set({
+    role:"customer",
+    email:user.email || "",
+    createdAt:firebase.firestore.FieldValue.serverTimestamp()
+   });
+  }
+ }catch(e){
+  alert("Profile error: "+e.message);
+ }
+
+ document.getElementById("welcome").textContent=
+  "Welcome, "+(user.email || "Customer");
+
+ showPage("home");
+ listenProducts();
+});
+
+// ===================================
+// PRODUCTS
+// ===================================
+
+function listenProducts(){
+ if(unsubscribeProducts) unsubscribeProducts();
+
+ unsubscribeProducts=db.collection("products").onSnapshot(snapshot=>{
+  products=snapshot.docs.map(doc=>({
+   id:doc.id,...doc.data()
+  }));
+
+  renderProducts();
+  renderOwnerProducts();
+
+  document.getElementById("productCount").textContent=products.length;
+ },error=>{
+  alert("Product error: "+error.message);
+ });
+}
+
+function renderProducts(){
+ const area=document.getElementById("products");
+ if(!area) return;
+
+ const search=(document.getElementById("search")?.value || "").toLowerCase();
+
+ const filtered=products.filter(p=>
+  (p.name || "").toLowerCase().includes(search)
+ );
+
+ area.innerHTML="";
+
+ if(!filtered.length){
+  area.innerHTML="<div class='card'>No products available.</div>";
+  return;
+ }
+
+ filtered.forEach(p=>{
+  area.innerHTML+=`
+   <div class="card product">
+    <img src="${escapeHTML(p.image || '')}"
+     onerror="this.src='https://placehold.co/400x200?text=K.G26'">
+    <h3>${escapeHTML(p.name || '')}</h3>
+    <p>${escapeHTML(p.description || '')}</p>
+    <div class="price">${money(p.price)}</div>
+    <button onclick="addCart('${p.id}')">Add to Cart</button>
+   </div>`;
+ });
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function addCart(id){
+ const p=products.find(x=>x.id===id);
+ if(!p) return;
+
+ const item=cart.find(x=>x.id===id);
+ if(item) item.qty++;
+ else cart.push({
+  id:p.id,
+  name:p.name,
+  price:Number(p.price),
+  qty:1
+ });
+
+ updateCartCount();
+ alert("Added to cart!");
+}
+
+function updateCartCount(){
+ document.getElementById("cartCount").textContent=
+ cart.reduce((s,x)=>s+x.qty,0);
+}
+
+// ===================================
+// CART
+// ===================================
+
+function renderCart(){
+ const area=document.getElementById("cartItems");
+ area.innerHTML="";
+ let total=0;
+
+ cart.forEach((item,i)=>{
+  const amount=item.price*item.qty;
+  total+=amount;
+
+  area.innerHTML+=`
+   <div class="card">
+    <div class="row">
+     <div>
+      <b>${escapeHTML(item.name)}</b>
+      <p>${money(item.price)} × ${item.qty}</p>
+     </div>
+     <div>
+      <button onclick="changeQty(${i},1)">+</button>
+      <button class="secondary" onclick="changeQty(${i},-1)">-</button>
+      <button class="red" onclick="removeCart(${i})">Remove</button>
+     </div>
+    </div>
+   </div>`;
+ });
+
+ document.getElementById("cartTotal").textContent="Total: "+money(total);
+}
+
+function changeQty(i,n){
+ cart[i].qty+=n;
+ if(cart[i].qty<=0) cart.splice(i,1);
+ updateCartCount();
+ renderCart();
+}
+
+function removeCart(i){
+ cart.splice(i,1);
+ updateCartCount();
+ renderCart();
+}
+
+async function placeOrder(){
+ if(!currentUser) return alert("Please login first.");
+ if(!cart.length) return alert("Your cart is empty.");
+
+ const name=document.getElementById("customerName").value.trim();
+ const phone=document.getElementById("phone").value.trim();
+ const address=document.getElementById("address").value.trim();
+
+ if(!name || !phone || !address){
+  return alert("Please fill all delivery details.");
+ }
+
+ const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
+
+ const lines=cart.map(x=>({
+  name:x.name,
+  price:x.price,
+  qty:x.qty,
+  amount:x.price*x.qty
+ }));
+
+ try{
+  await db.collection("orders").add({
+   userId:currentUser.uid,
+   customerName:name,
+   phone:phone,
+   address:address,
+   lines:lines,
+   total:total,
+   status:"pending",
+   createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+
+  cart=[];
+  updateCartCount();
+  renderCart();
+  message("orderMessage","Order placed successfully!");
+  alert("Your order has been placed!");
+ }catch(e){
+  alert("Order failed: "+e.message);
+ }
+}
+
+// ===================================
+// CUSTOMER ORDERS
+// ===================================
+
+async function loadMyOrders(){
+ const area=document.getElementById("myOrders");
+
+ if(!currentUser){
+  area.textContent="Please login first.";
+  return;
+ }
+
+ area.textContent="Loading orders...";
+
+ try{
+  const snap=await db.collection("orders")
+   .where("userId","==",currentUser.uid)
+   .get();
+
+  area.innerHTML="";
+
+  if(snap.empty){
+   area.textContent="No orders found.";
+   return;
+  }
+
+  snap.forEach(doc=>{
+   const o=doc.data();
+
+   area.innerHTML+=`
+    <div class="card">
+     <b>Order #${doc.id}</b>
+     <p>Total: ${money(o.total)}</p>
+     <p>Status: <b>${escapeHTML(o.status || "pending")}</b></p>
+     <p>${escapeHTML(o.address || "")}</p>
+     <p>${(o.lines || []).map(x=>
+      escapeHTML(x.name)+" × "+x.qty
+     ).join("<br>")}</p>
+    </div>`;
+  });
+
+ }catch(e){
+  area.textContent="Error: "+e.message;
+ }
+}
+
+// ===================================
+// OWNER DASHBOARD
+// ===================================
+
+function checkOwner(){
+ const allowed=currentUser && currentUser.uid===OWNER_UID;
+
+ document.getElementById("ownerLogin").classList.toggle("hidden",!!allowed);
+ document.getElementById("ownerPanel").classList.toggle("hidden",!allowed);
+
+ if(allowed) loadAllOrders();
+}
+
+async function saveProduct(){
+ if(!currentUser || currentUser.uid!==OWNER_UID){
+  return alert("Owner only!");
+ }
+
+ const id=document.getElementById("editId").value;
+ const name=document.getElementById("pName").value.trim();
+ const price=Number(document.getElementById("pPrice").value);
+ const image=document.getElementById("pImage").value.trim();
+ const description=document.getElementById("pDescription").value.trim();
+
+ if(!name || !Number.isFinite(price) || price<0){
+  return alert("Enter a valid name and price.");
+ }
+
+ const data={name,price,image,description};
+
+ try{
+  if(id){
+   await db.collection("products").doc(id).update(data);
+  }else{
+   await db.collection("products").add(data);
+  }
+
+  clearProductForm();
+  alert("Product saved successfully!");
+ }catch(e){
+  alert(e.message);
+ }
+}
+
+function renderOwnerProducts(){
+ const area=document.getElementById("ownerProducts");
+ if(!area) return;
+
+ area.innerHTML="";
+
+ products.forEach(p=>{
+  area.innerHTML+=`
+   <div class="card">
+    <b>${escapeHTML(p.name)}</b>
+    <p>${money(p.price)}</p>
+    <button onclick="editProduct('${p.id}')">Edit</button>
+    <button class="red" onclick="deleteProduct('${p.id}')">Delete</button>
+   </div>`;
+ });
+}
+
+function editProduct(id){
+ if(!currentUser || currentUser.uid!==OWNER_UID) return;
+
+ const p=products.find(x=>x.id===id);
+ if(!p) return;
+
+ document.getElementById("editId").value=id;
+ document.getElementById("pName").value=p.name || "";
+ document.getElementById("pPrice").value=p.price || "";
+ document.getElementById("pImage").value=p.image || "";
+ document.getElementById("pDescription").value=p.description || "";
+
+ document.getElementById("owner").scrollIntoView();
+}
+
+function clearProductForm(){
+ ["editId","pName","pPrice","pImage","pDescription"].forEach(id=>{
+  document.getElementById(id).value="";
+ });
+}
+
+async function deleteProduct(id){
+ if(!currentUser || currentUser.uid!==OWNER_UID) return;
+ if(!confirm("Delete this product?")) return;
+
+ try{
+  await db.collection("products").doc(id).delete();
+ }catch(e){
+  alert(e.message);
+ }
+}
+
+// ===================================
+// OWNER ORDER MANAGEMENT
+// ===================================
+
+async function loadAllOrders(){
+ if(!currentUser || currentUser.uid!==OWNER_UID) return;
+
+ const area=document.getElementById("allOrders");
+ area.textContent="Loading orders...";
+
+ try{
+  const snap=await db.collection("orders")
+   .orderBy("createdAt","desc")
+   .get();
+
+  document.getElementById("orderCount").textContent=snap.size;
+  area.innerHTML="";
+
+  if(snap.empty){
+   area.textContent="No orders yet.";
+   return;
+  }
+
+  snap.forEach(doc=>{
+   const o=doc.data();
+
+   const select=`
+    <select onchange="changeStatus('${doc.id}',this.value)">
+     ${["pending","confirmed","preparing","ready","delivered","cancelled"]
+       .map(s=>`<option value="${s}" ${o.status===s?"selected":""}>${s}</option>`).join("")}
+    </select>`;
+
+   area.innerHTML+=`
+    <div class="card">
+     <b>Order #${doc.id}</b>
+     <p>Customer: ${escapeHTML(o.customerName || "")}</p>
+     <p>Phone: ${escapeHTML(o.phone || "")}</p>
+     <p>Address: ${escapeHTML(o.address || "")}</p>
+     <p>Amount: ${money(o.total)}</p>
+     <p>${(o.lines || []).map(x=>
+      escapeHTML(x.name)+" × "+x.qty
+     ).join("<br>")}</p>
+     <label>Status</label>
+     ${select}
+    </div>`;
+  });
+
+ }catch(e){
+  area.textContent="Order error: "+e.message;
+ }
+}
+
+async function changeStatus(id,status){
+ if(!currentUser || currentUser.uid!==OWNER_UID) return;
+
+ try{
+  await db.collection("orders").doc(id).update({status});
+  alert("Order status updated.");
+ }catch(e){
+  alert(e.message);
+ }
+}
+
+</script>
+</body>
+</html>
