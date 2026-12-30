@@ -19,7 +19,6 @@ button{background:#8b251d;color:white;border:0;border-radius:8px;padding:11px 15
 button.secondary{background:#555}
 button.green{background:#16834b}
 button.red{background:#c0392b}
-button:disabled{opacity:.5}
 main{max-width:950px;margin:auto;padding:15px}
 .card{background:white;border-radius:12px;padding:15px;margin-bottom:14px;box-shadow:0 2px 9px #0001}
 input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
@@ -137,18 +136,19 @@ footer{text-align:center;padding:20px;color:#777}
 </footer>
 
 <script>
+
 // ===================================
 // FIREBASE CONFIGURATION
-// अपने Firebase Web App की जानकारी डालें
 // ===================================
 
 const firebaseConfig = {
-  apiKey: "YOUR_FIREBASE_WEB_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_FIREBASE_APP_ID"
+  apiKey: "AIzaSyARHAd7ehc92Wl_e39cxJrPCZNP465U3wc",
+  authDomain: "kg26-fb745.firebaseapp.com",
+  projectId: "kg26-fb745",
+  storageBucket: "kg26-fb745.firebasestorage.app",
+  messagingSenderId: "730537962338",
+  appId: "1:730537962338:web:8d9f879b91f82057f65a3b",
+  measurementId: "G-81J52PYWGC"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -156,14 +156,12 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-// आपका पहले से निर्धारित Owner UID
 const OWNER_UID = "kOJvCCuvuGd0plfIN47HxsrFRI43";
 
 let currentUser = null;
 let products = [];
 let cart = [];
 let unsubscribeProducts = null;
-let unsubscribeOrders = null;
 
 function money(n){
  return "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -171,7 +169,7 @@ function money(n){
 
 function showPage(id){
  ["home","cart","orders","owner"].forEach(x=>{
-   document.getElementById(x).classList.add("hidden");
+  document.getElementById(x).classList.add("hidden");
  });
  document.getElementById(id).classList.remove("hidden");
 
@@ -184,15 +182,12 @@ function message(id,text){
  document.getElementById(id).textContent=text;
 }
 
-// ===================================
 // AUTHENTICATION
-// ===================================
 
 async function login(){
  try{
   const email=document.getElementById("email").value.trim();
   const password=document.getElementById("password").value;
-
   await auth.signInWithEmailAndPassword(email,password);
  }catch(e){
   message("authMessage",e.message);
@@ -222,6 +217,7 @@ async function logout(){
  try{
   await auth.signOut();
   cart=[];
+  updateCartCount();
   showLogin();
  }catch(e){
   alert(e.message);
@@ -245,7 +241,6 @@ auth.onAuthStateChanged(async user=>{
 
  document.getElementById("loginPage").classList.add("hidden");
 
- // Customer profile: only create if missing.
  try{
   const ref=db.collection("users").doc(user.uid);
   const profile=await ref.get();
@@ -268,9 +263,7 @@ auth.onAuthStateChanged(async user=>{
  listenProducts();
 });
 
-// ===================================
 // PRODUCTS
-// ===================================
 
 function listenProducts(){
  if(unsubscribeProducts) unsubscribeProducts();
@@ -291,8 +284,6 @@ function listenProducts(){
 
 function renderProducts(){
  const area=document.getElementById("products");
- if(!area) return;
-
  const search=(document.getElementById("search")?.value || "").toLowerCase();
 
  const filtered=products.filter(p=>
@@ -347,9 +338,7 @@ function updateCartCount(){
  cart.reduce((s,x)=>s+x.qty,0);
 }
 
-// ===================================
 // CART
-// ===================================
 
 function renderCart(){
  const area=document.getElementById("cartItems");
@@ -357,8 +346,7 @@ function renderCart(){
  let total=0;
 
  cart.forEach((item,i)=>{
-  const amount=item.price*item.qty;
-  total+=amount;
+  total+=item.price*item.qty;
 
   area.innerHTML+=`
    <div class="card">
@@ -435,9 +423,7 @@ async function placeOrder(){
  }
 }
 
-// ===================================
 // CUSTOMER ORDERS
-// ===================================
 
 async function loadMyOrders(){
  const area=document.getElementById("myOrders");
@@ -481,9 +467,7 @@ async function loadMyOrders(){
  }
 }
 
-// ===================================
 // OWNER DASHBOARD
-// ===================================
 
 function checkOwner(){
  const allowed=currentUser && currentUser.uid===OWNER_UID;
@@ -574,9 +558,7 @@ async function deleteProduct(id){
  }
 }
 
-// ===================================
 // OWNER ORDER MANAGEMENT
-// ===================================
 
 async function loadAllOrders(){
  if(!currentUser || currentUser.uid!==OWNER_UID) return;
