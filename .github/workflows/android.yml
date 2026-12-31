@@ -1,3 +1,4 @@
+
 name: Build K.G26 Android APK
 
 on:
@@ -35,6 +36,24 @@ jobs:
           npx cap init "K.G26 Sweets & Snacks" "com.kg26.sweets" --web-dir www
           npx cap add android
           npx cap sync android
+
+      - name: Add Android location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />'
+          if marker not in s:
+              s = s.replace(
+                  '<application',
+                  '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
+                  '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
+                  '<application',
+                  1
+              )
+          p.write_text(s)
+          PY
 
       - name: Build APK
         run: |
