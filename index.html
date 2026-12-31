@@ -1,401 +1,138 @@
-<!DOCTYPE html>
-<html lang="hi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>K.G26 Sweets & Snacks</title>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#fff8ef;color:#292929}
-header{background:#8b251d;color:#fff;text-align:center;padding:16px}
-nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;background:#fff;padding:10px;position:sticky;top:0;z-index:5;box-shadow:0 2px 5px #0001}
-button{background:#8b251d;color:#fff;border:0;border-radius:8px;padding:11px 14px;margin:3px;cursor:pointer}
-button:disabled{background:#999;cursor:not-allowed}.green{background:#16834b}.red{background:#c0392b}.secondary{background:#555}
-main{max-width:1000px;margin:auto;padding:14px}.card{background:#fff;padding:15px;border-radius:12px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
-input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px;background:#fff}
-textarea{min-height:85px;resize:vertical}.product img{width:100%;height:165px;object-fit:cover;border-radius:8px}
-.price{font-size:19px;font-weight:bold;color:#16834b}.hidden{display:none!important}.small{font-size:13px;color:#666}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.preview{width:170px;height:130px;object-fit:cover;border-radius:9px;display:none}
-.unitbox{border:1px solid #e2d5c8;border-radius:9px;padding:10px;margin:8px 0}
-.unitgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
-.unitbox label{font-weight:bold}.status{font-weight:bold}footer{text-align:center;padding:20px;color:#777}
-a{color:#8b251d}hr{border:0;border-top:1px solid #eee;margin:14px}
-#deliveryMap{height:280px;border-radius:10px;margin:10px 0;border:1px solid #ddd}
-.stars button{font-size:25px;background:transparent;color:#d69b00;padding:3px;margin:0}.stars button.off{color:#bbb}
-.order-status{display:inline-block;padding:7px 12px;border-radius:8px;font-weight:bold;margin:8px 0}
-.status-pending{background:#fff2cc;color:#946200}.status-confirmed{background:#d9f7e5;color:#08783d}
-.status-preparing,.status-ready{background:#dceeff;color:#075a9c}
-.status-delivered{background:#d9f7e5;color:#08783d}
-.status-cancelled{background:#ffe1e1;color:#c62828;border:1px solid #e53935}
-.eta{color:#16834b;font-weight:bold;font-size:17px}.cancelled-card{border:2px solid #e53935}
-</style>
-</head>
-<body>
-<header><h2>🍬 K.G26</h2><h3>Sweets & Snacks</h3>Welcome to K.G26</header>
-<nav>
-<button onclick="showPage('home')">Home</button>
-<button onclick="showPage('cart')">🛒 Cart (<span id="cartCount">0</span>)</button>
-<button onclick="showPage('orders')">My Orders</button>
-<button id="ownerNav" class="hidden" onclick="showPage('owner')">Owner Dashboard</button>
-<button id="staffNav" class="hidden" onclick="showPage('staff')">Staff Panel</button>
-<button id="logoutNav" class="secondary hidden" onclick="logout()">Logout</button>
-</nav>
-<main>
-<section id="loginPage" class="card">
-<h2>Customer Login / Registration</h2>
-<p class="small">Customer और Staff अपने Email और Password से Login करें।</p>
-<input id="email" type="email" placeholder="Email / Gmail">
-<input id="password" type="password" placeholder="Password (minimum 6 characters)">
-<button onclick="login()">Login</button><button class="green" onclick="register()">Create Customer Account</button>
-<p id="authMessage" class="small"></p>
-</section>
-
-<section id="home" class="hidden">
-<div class="card"><h2>Welcome to K.G26 🍭</h2><p>Fresh sweets and delicious snacks.</p><p id="welcome"></p><p id="shopStatus" class="status"></p><input id="search" placeholder="Search products..." oninput="renderProducts()"></div>
-<div id="products" class="grid"></div>
-</section>
-
-<section id="cart" class="hidden">
-<div class="card"><h2>🛒 Your Cart</h2><div id="cartItems"></div><h3 id="cartTotal">Total: ₹0</h3><hr>
-<h3>Delivery Details</h3>
-<input id="customerName" placeholder="Your Name">
-<input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit Mobile Number">
-<textarea id="address" placeholder="Delivery Address"></textarea>
-<button class="green" onclick="getLocation()">📍 Use Current Location</button>
-<p id="locationMessage" class="small">Map पर pin खींचकर delivery location चुनें।</p>
-<div id="deliveryMap"></div>
-<p class="small">Pin को सही जगह पर रखें। चुनी हुई जगह का pin ही order में सेव होगा।</p>
-<button class="green" onclick="placeOrder()">Place Order</button><p id="orderMessage"></p>
-</div>
-</section>
-
-<section id="orders" class="hidden"><div class="card"><h2>My Orders</h2><div id="myOrders"></div></div></section>
-
-<section id="owner" class="hidden">
-<div id="ownerLogin" class="card"><h2>Owner Dashboard</h2><p>यह Dashboard केवल Owner के लिए है।</p></div>
-<div id="ownerPanel" class="hidden">
-<div class="card"><h2>📊 Owner Dashboard</h2>Products: <b id="productCount">0</b><br>Orders: <b id="orderCount">0</b></div>
-<div class="card"><h3>➕ Add / Edit Product</h3>
-<input id="editId" type="hidden"><label>Product Name</label><input id="pName" placeholder="Product Name">
-<label>Product Description</label><textarea id="pDescription" placeholder="मिठाई की सामग्री, स्वाद, विशेष जानकारी आदि"></textarea>
-<h4>Unit और Price सेट करें</h4>
-<div class="unitgrid">
-<div class="unitbox"><label><input id="kgEnabled" type="checkbox" checked style="width:auto"> KG</label><label>Price प्रति 1 KG (₹)</label><input id="kgPrice" type="number" min="0" step="0.01"><label>Quantity options (grams)</label><input id="kgQuantities" value="250,500,750,1000"><label>Stock (grams)</label><input id="kgStock" type="number" min="0" value="0"></div>
-<div class="unitbox"><label><input id="pcsEnabled" type="checkbox" style="width:auto"> PCS</label><label>Price प्रति piece (₹)</label><input id="pcsPrice" type="number" min="0" step="0.01"><label>Quantity options</label><input id="pcsQuantities" value="1,2,3,4,5,10"><label>Stock (pieces)</label><input id="pcsStock" type="number" min="0" value="0"></div>
-<div class="unitbox"><label><input id="packetEnabled" type="checkbox" style="width:auto"> PACKET</label><label>Price प्रति packet (₹)</label><input id="packetPrice" type="number" min="0" step="0.01"><label>Quantity options</label><input id="packetQuantities" value="1,2,3,4,5"><label>Stock (packets)</label><input id="packetStock" type="number" min="0" value="0"></div>
-</div>
-<label>Product Photo — Gallery या Camera</label><input id="pImageFile" type="file" accept="image/*"><img id="imagePreview" class="preview" alt="Product preview"><br>
-<label>Product Availability</label><select id="pAvailable"><option value="true">Available</option><option value="false">Not Available</option></select>
-<button class="green" onclick="saveProduct()">Save Product</button><button class="secondary" onclick="clearProductForm()">Clear</button>
-<p class="small">Photo compress होकर Firestore में सेव होगी।</p>
-</div>
-<div class="card"><h3>Manage Products</h3><div id="ownerProducts"></div></div>
-<div class="card"><h3>⚙️ Shop Settings — केवल Owner</h3><label>Opening Time</label><input id="shopOpenTime" type="time" value="09:00"><label>Closing Time</label><input id="shopCloseTime" type="time" value="21:00"><button class="green" onclick="saveShopSettings()">Save Shop Settings</button><p id="settingsMessage" class="small"></p></div>
-<div class="card"><h3>👥 Staff Management — केवल Owner</h3><input id="staffEmail" type="email" placeholder="Staff Email"><input id="staffPassword" type="password" placeholder="Staff Password (minimum 6 characters)"><button class="green" onclick="createStaff()">Create Staff Account</button><p id="staffMessage" class="small"></p><div id="staffList"></div></div>
-<div class="card"><h3>All Customer Orders</h3><div id="allOrders"></div></div>
-</div>
-</section>
-
-<section id="staff" class="hidden"><div class="card"><h2>Staff Panel</h2><p>Customer Orders देखें और Status बदलें।</p><div id="staffOrders"></div></div></section>
-</main>
-<footer>© 2026 K.G26 Sweets & Snacks</footer>
-
-<script>
-const firebaseConfig={
- apiKey:"AIzaSyARHAd7ehc92Wl_e39cxJrPCZNP465U3wc",
- authDomain:"kg26-fb745.firebaseapp.com",
- projectId:"kg26-fb745",
- storageBucket:"kg26-fb745.firebasestorage.app",
- messagingSenderId:"730537962338",
- appId:"1:730537962338:web:8d9f879b91f82057f65a3b",
- measurementId:"G-81J52PYWGC"
-};
-firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore();
-const OWNER_UID="kOJvCCuvuGd0plfIN47HxsrFRI43";
-const secondaryApp=firebase.initializeApp(firebaseConfig,"StaffCreator"),secondaryAuth=secondaryApp.auth();
-
-let currentUser=null,currentRole=null,products=[],cart=[],selectedImage="",deliveryLocation=null;
-let unsubscribeProducts=null,unsubscribeMyOrders=null,deliveryMap=null,deliveryMarker=null;
-let shopOpenTime="09:00",shopCloseTime="21:00",countdownTimer=null;
-const $=id=>document.getElementById(id);
-const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
-function msg(id,t){$(id).textContent=t}
-function isOwner(){return !!currentUser&&currentUser.uid===OWNER_UID}
-function timeMinutes(t){const [h,m]=String(t||"00:00").split(":").map(Number);return h*60+m}
-function shopIsOpen(){const d=new Date(),now=d.getHours()*60+d.getMinutes(),a=timeMinutes(shopOpenTime),b=timeMinutes(shopCloseTime);return a<b?now>=a&&now<b:(now>=a||now<b)}
-function updateShopStatus(){msg("shopStatus",shopIsOpen()?"🟢 Shop Open: "+shopOpenTime+" – "+shopCloseTime:"🔴 Shop Closed: Orders allowed "+shopOpenTime+" – "+shopCloseTime)}
-async function loadShopSettings(){
- try{const d=await db.collection("settings").doc("shop").get();if(d.exists){shopOpenTime=d.data().openTime||"09:00";shopCloseTime=d.data().closeTime||"21:00"}$("shopOpenTime").value=shopOpenTime;$("shopCloseTime").value=shopCloseTime;updateShopStatus()}catch(e){console.warn(e)}
-}
-async function saveShopSettings(){
- if(!isOwner())return alert("Owner only!");
- const a=$("shopOpenTime").value,b=$("shopCloseTime").value;
- if(!a||!b||a===b)return msg("settingsMessage","Opening और Closing time अलग-अलग रखें।");
- try{await db.collection("settings").doc("shop").set({openTime:a,closeTime:b,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});shopOpenTime=a;shopCloseTime=b;updateShopStatus();msg("settingsMessage","Shop timing saved successfully.")}catch(e){msg("settingsMessage","Save failed: "+e.message)}
-}
-function showPage(id){
- if(!currentUser){showLogin();return}
- if(id==="owner"&&!isOwner())return alert("Owner access only.");
- if(id==="staff"&&currentRole!=="staff")return alert("Staff access only.");
- ["home","cart","orders","owner","staff"].forEach(x=>$(x).classList.add("hidden"));
- $(id).classList.remove("hidden");
- if(id==="cart"){renderCart();setTimeout(initDeliveryMap,250)}
- if(id==="orders")loadMyOrders();
- if(id==="owner")checkOwner();
- if(id==="staff")loadStaffOrders();
-}
-function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff"].forEach(x=>$(x).classList.add("hidden"))}
-async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
-async function register(){
- try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){msg("authMessage",e.message)}
-}
-async function logout(){if(unsubscribeMyOrders)unsubscribeMyOrders();if(countdownTimer)clearInterval(countdownTimer);await auth.signOut();cart=[];updateCartCount()}
-auth.onAuthStateChanged(async u=>{
- currentUser=u;currentRole=null;
- if(!u){["ownerNav","staffNav","logoutNav"].forEach(x=>$(x).classList.add("hidden"));if(unsubscribeMyOrders)unsubscribeMyOrders();showLogin();return}
- try{
-  if(u.uid===OWNER_UID)currentRole="owner";
-  else{const d=await db.collection("users").doc(u.uid).get();currentRole=d.exists?d.data().role:"customer"}
-  $("loginPage").classList.add("hidden");$("logoutNav").classList.remove("hidden");
-  $("ownerNav").classList.toggle("hidden",currentRole!=="owner");$("staffNav").classList.toggle("hidden",currentRole!=="staff");
-  msg("welcome","Welcome, "+(u.email||"Customer"));updateShopStatus();await loadShopSettings();showPage("home");listenProducts();
- }catch(e){alert("Account role check failed: "+e.message);await auth.signOut()}
-});
-function listenProducts(){
- if(unsubscribeProducts)unsubscribeProducts();
- unsubscribeProducts=db.collection("products").onSnapshot(s=>{products=s.docs.map(d=>({id:d.id,...d.data()}));renderProducts();renderOwnerProducts();$("productCount").textContent=products.length},e=>alert("Product error: "+e.message));
-}
-function getUnits(p){if(p.units)return p.units;const u=p.unit||"PCS";return {[u]:{enabled:true,price:Number(p.price||0),quantities:u==="KG"?[250,500,750,1000]:[1,2,3,4,5]}}}
-function renderProducts(){
- const area=$("products"),q=($("search").value||"").toLowerCase();area.innerHTML="";
- const list=products.filter(p=>(p.name||"").toLowerCase().includes(q));
- if(!list.length){area.textContent="No products available.";return}
- list.forEach(p=>{
-  const card=document.createElement("div");card.className="card product";
-  const img=document.createElement("img");img.src=p.image||"https://placehold.co/400x200?text=K.G26";img.alt=p.name||"Product";
-  const h=document.createElement("h3");h.textContent=p.name||"";
-  const desc=document.createElement("p");desc.textContent=p.description||"";
-  const avail=p.available!==false,st=document.createElement("p");st.className="status";st.textContent=avail?"🟢 Available":"🔴 Not Available";
-  const units=getUnits(p),enabled=Object.keys(units).filter(k=>units[k]&&units[k].enabled);
-  const unitSel=document.createElement("select"),qtySel=document.createElement("select"),price=document.createElement("p");price.className="price";
-  if(!enabled.length)unitSel.add(new Option("No unit configured",""));else enabled.forEach(k=>unitSel.add(new Option(k,k)));
-  function refresh(){const k=unitSel.value,u=units[k];qtySel.innerHTML="";if(!u)return;const stock=Number(u.stock||0),vals=(u.quantities||[]).map(Number).filter(x=>x>0&&x<=stock);vals.forEach(n=>qtySel.add(new Option(k==="KG"?(n===1000?"1 KG":n+" g"):n+" "+k,String(n))));price.textContent=money(u.price)+(k==="KG"?" / KG":" / "+k);if(!vals.length)qtySel.add(new Option("Out of stock",""))}
-  unitSel.onchange=refresh;if(enabled.length)refresh();
-  const add=document.createElement("button");add.textContent="Add to Cart";add.disabled=!avail||!enabled.length||!enabled.some(k=>Number(units[k].stock||0)>0);
-  add.onclick=()=>{const k=unitSel.value,u=units[k],qty=Number(qtySel.value);if(!u||!qty)return;addCart(p,k,qty,Number(u.price))};
-  card.append(img,h,desc,st,unitSel,qtySel,price,add);area.appendChild(card);
- });
-}
-function addCart(p,unit,quantity,price){
- if(p.available===false)return alert("Product not available.");
- const key=p.id+"_"+unit+"_"+quantity,old=cart.find(x=>x.key===key);
- if(old)old.count++;else cart.push({key,id:p.id,name:p.name,unit,quantity,price,count:1});
- updateCartCount();alert("Added to cart!");
-}
-function lineAmount(x){return (x.unit==="KG"?x.price*x.quantity/1000:x.price*x.quantity)*x.count}
-function lineQty(x){return x.unit==="KG"?(x.quantity===1000?"1 KG":x.quantity+" g"):x.quantity+" "+x.unit}
-function updateCartCount(){$("cartCount").textContent=cart.reduce((s,x)=>s+x.count,0)}
-function renderCart(){
- const a=$("cartItems");a.innerHTML="";let total=0;
- cart.forEach((x,i)=>{total+=lineAmount(x);const d=document.createElement("div");d.className="card";const b=document.createElement("b");b.textContent=x.name;const p=document.createElement("p");p.textContent=lineQty(x)+" × "+x.count+" — "+money(lineAmount(x));const plus=document.createElement("button");plus.textContent="+";plus.onclick=()=>{x.count++;renderCart()};const minus=document.createElement("button");minus.textContent="−";minus.className="secondary";minus.onclick=()=>{x.count--;if(x.count<=0)cart.splice(i,1);updateCartCount();renderCart()};const rm=document.createElement("button");rm.textContent="Remove";rm.className="red";rm.onclick=()=>{cart.splice(i,1);updateCartCount();renderCart()};d.append(b,p,plus,minus,rm);a.append(d)});
- $("cartTotal").textContent="Total: "+money(total);
-}
-function setDeliveryPin(lat,lng,accuracyText){
- deliveryLocation={lat:Number(lat),lng:Number(lng)};
- if(deliveryMarker)deliveryMarker.setLatLng([lat,lng]);else if(deliveryMap)deliveryMarker=L.marker([lat,lng],{draggable:true}).addTo(deliveryMap);
- if(deliveryMarker)deliveryMarker.off("dragend").on("dragend",()=>{const p=deliveryMarker.getLatLng();deliveryLocation={lat:p.lat,lng:p.lng};msg("locationMessage","📍 Pin location selected: "+p.lat.toFixed(6)+", "+p.lng.toFixed(6))});
- if(deliveryMap)deliveryMap.setView([lat,lng],16);
- msg("locationMessage",accuracyText||("📍 Pin selected: "+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)));
-}
-function initDeliveryMap(){
- if(!window.L)return msg("locationMessage","Map load नहीं हुआ। Internet connection जाँचें।");
- if(deliveryMap){setTimeout(()=>deliveryMap.invalidateSize(),100);if(deliveryLocation)setDeliveryPin(deliveryLocation.lat,deliveryLocation.lng);return}
- const fallback=[25.13,85.45],start=deliveryLocation?[deliveryLocation.lat,deliveryLocation.lng]:fallback;
- deliveryMap=L.map("deliveryMap").setView(start,deliveryLocation?16:6);
- L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(deliveryMap);
- deliveryMap.on("click",e=>setDeliveryPin(e.latlng.lat,e.latlng.lng,"📍 Map पर pin चुना गया है। जरूरत हो तो pin खींचकर सही जगह रखें।"));
- if(deliveryLocation)setDeliveryPin(deliveryLocation.lat,deliveryLocation.lng);
- setTimeout(()=>deliveryMap.invalidateSize(),200);
-}
-function getLocation(){
- if(!navigator.geolocation)return msg("locationMessage","इस फोन में location उपलब्ध नहीं है।");
- msg("locationMessage","GPS location मिल रही है...");
- navigator.geolocation.getCurrentPosition(p=>{const c=p.coords;if(c.accuracy>150){msg("locationMessage","GPS accuracy कम है ("+Math.round(c.accuracy)+"m)। Map पर सही जगह tap करके pin रखें।");initDeliveryMap();return}setDeliveryPin(c.latitude,c.longitude,"📍 GPS location मिली (लगभग ±"+Math.round(c.accuracy)+"m)। जरूरत हो तो pin खींचकर सही करें।")},e=>msg("locationMessage","Location नहीं मिली: "+e.message+"। Map पर tap करके pin चुनें।"),{enableHighAccuracy:true,timeout:30000,maximumAge:0});
-}
-async function placeOrder(){
- if(!currentUser)return alert("Please login.");
- if(!cart.length)return alert("Your cart is empty.");
- if(!shopIsOpen())return alert("Shop closed. Order timing: "+shopOpenTime+" to "+shopCloseTime+".");
- const name=$("customerName").value.trim(),phone=$("phone").value.trim(),address=$("address").value.trim();
- if(!name||!address||!/^[6-9]\d{9}$/.test(phone))return alert("Name, address और valid 10-digit mobile number डालें।");
- if(!deliveryLocation)return alert("Please select delivery location on the map.");
- try{
-  const ref=db.collection("orders").doc(),createdAt=Date.now(),etaMinutes=40;
-  await db.runTransaction(async tx=>{
-   const productRefs=cart.map(x=>db.collection("products").doc(x.id)),snaps=[];
-   for(const pr of productRefs)snaps.push(await tx.get(pr));
-   const lines=[];let total=0;const totalsByProduct={};
-   for(let i=0;i<cart.length;i++){
-    const x=cart[i],snap=snaps[i];if(!snap.exists)throw new Error(x.name+" no longer exists.");
-    const p=snap.data(),units=getUnits(p),u=units[x.unit];
-    if(p.available===false)throw new Error(x.name+" is not available.");
-    if(!u||!u.enabled||Number(u.price)!==x.price||!(u.quantities||[]).map(Number).includes(x.quantity))throw new Error(x.name+" price/options changed. Please refresh and add again.");
-    const required=x.quantity*x.count,stock=Number(u.stock||0),already=totalsByProduct[x.id]?.[x.unit]||0;
-    if(stock<required+already)throw new Error(x.name+" का stock कम है।");
-    totalsByProduct[x.id]??={};totalsByProduct[x.id][x.unit]=already+required;
-    const amount=(x.unit==="KG"?x.price*x.quantity/1000:x.price*x.quantity)*x.count;total+=amount;
-    lines.push({productId:x.id,name:p.name,unit:x.unit,quantity:x.quantity,count:x.count,price:x.price,amount});
-   }
-   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,lines,total,status:"pending",location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  });
-  cart=[];updateCartCount();renderCart();msg("orderMessage","Order placed. Order ID: "+ref.id);alert("Thank You! Your Order Has Been Placed Successfully!\nEstimated delivery: 40 minutes\nOrder ID: "+ref.id);showPage("orders");
- }catch(e){alert("Order failed: "+e.message)}
-}
-function formatEta(o){
- if(o.status==="cancelled")return "❌ Order Cancelled";
- if(o.status==="delivered")return "✅ Order Delivered";
- if(!o.estimatedDeliveryAt)return "Delivery time will be updated by the shop.";
- const remaining=Math.max(0,Math.ceil((Number(o.estimatedDeliveryAt)-Date.now())/1000));
- if(remaining<=0)return "⏳ Estimated delivery time reached — please contact the shop.";
- return "🚚 Estimated delivery: "+Math.floor(remaining/60)+" min "+String(remaining%60).padStart(2,"0")+" sec";
-}
-function startCountdown(){
- if(countdownTimer)clearInterval(countdownTimer);
- countdownTimer=setInterval(()=>document.querySelectorAll("[data-eta-order]").forEach(el=>{const o=window.liveCustomerOrders?.[el.dataset.etaOrder];if(o)el.textContent=formatEta(o)}),1000);
-}
-async function submitRating(orderId,stars,review){
- if(!currentUser)return;
- try{await db.collection("orders").doc(orderId).update({rating:Number(stars),review:String(review||"").trim(),ratedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Thank you for rating K.G26!");}
- catch(e){alert("Rating save failed: "+e.message+". Firestore rules में customer rating update की अनुमति जोड़नी होगी।")}
-}
-window.liveCustomerOrders={};
 function loadMyOrders(){
- const a=$("myOrders");if(unsubscribeMyOrders)unsubscribeMyOrders();a.textContent="Loading orders...";
- unsubscribeMyOrders=db.collection("orders").where("userId","==",currentUser.uid).onSnapshot(s=>{
-  a.innerHTML="";window.liveCustomerOrders={};
-  if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
-  s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
-   const o=d.data();window.liveCustomerOrders[d.id]=o;
-   const box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
-   const title=document.createElement("h3");title.textContent="Order #"+d.id;
-   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
-   const status=document.createElement("span");status.className="order-status status-"+(o.status||"pending");
-   const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
+ const a=$("myOrders");
+ if(unsubscribeMyOrders)unsubscribeMyOrders();
+ a.textContent="Loading orders...";
+
+ unsubscribeMyOrders=db.collection("orders")
+ .where("userId","==",currentUser.uid)
+ .onSnapshot(s=>{
+  a.innerHTML="";
+  window.liveCustomerOrders={};
+
+  if(s.empty){
+   a.textContent="No orders found.";
+   if(countdownTimer)clearInterval(countdownTimer);
+   return;
+  }
+
+  s.docs.sort((x,y)=>
+   (y.data().createdAt?.seconds||0)-
+   (x.data().createdAt?.seconds||0)
+  ).forEach(d=>{
+   const o=d.data();
+   window.liveCustomerOrders[d.id]=o;
+
+   const box=document.createElement("div");
+   box.className="card"+
+     (o.status==="cancelled"?" cancelled-card":"");
+
+   const title=document.createElement("h3");
+   title.textContent="Order #"+d.id;
+
+   const total=document.createElement("p");
+   total.textContent="Total: "+money(o.total);
+
+   const status=document.createElement("span");
+   status.className="order-status status-"+(o.status||"pending");
+
+   const names={
+    pending:"🟡 Pending",
+    confirmed:"🟢 Confirmed",
+    preparing:"🔵 Preparing",
+    ready:"🔵 Ready",
+    delivered:"✅ Delivered",
+    cancelled:"❌ Order Cancelled"
+   };
    status.textContent=names[o.status]||"🟡 Pending";
-   const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
-   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
+
+   const eta=document.createElement("p");
+   eta.className="eta";
+   eta.dataset.etaOrder=d.id;
+   eta.textContent=formatEta(o);
+
+   const items=document.createElement("p");
+   items.textContent=(o.lines||[]).map(x=>
+    x.name+" — "+
+    (x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+
+    " × "+(x.count||1)
+   ).join(", ");
+
    box.append(title,total,status,eta,items);
+
+   // CUSTOMER CONTACT BUTTONS
+   const contactTitle=document.createElement("h4");
+   contactTitle.textContent="📞 Need Help With Your Order?";
+
+   const callBtn=document.createElement("a");
+   callBtn.href="tel:+918235133467";
+   callBtn.textContent="📞 Call Owner";
+   callBtn.style.cssText=
+    "display:inline-block;background:#16834b;color:white;padding:11px 16px;border-radius:8px;text-decoration:none;margin:5px;";
+
+   const whatsappBtn=document.createElement("a");
+   whatsappBtn.href=
+    "https://wa.me/918235133467?text="+
+    encodeURIComponent(
+     "Hello K.G26, I need help with my order: "+d.id
+    );
+   whatsappBtn.target="_blank";
+   whatsappBtn.rel="noopener";
+   whatsappBtn.textContent="💬 WhatsApp Owner";
+   whatsappBtn.style.cssText=
+    "display:inline-block;background:#16834b;color:white;padding:11px 16px;border-radius:8px;text-decoration:none;margin:5px;";
+
+   box.append(contactTitle,callBtn,whatsappBtn);
+
+   // CUSTOMER RATING
    if(o.status==="delivered"&&!o.rating){
-    const h=document.createElement("h4");h.textContent="⭐ Rate your order";const stars=document.createElement("div");stars.className="stars";let selected=5;
-    for(let n=1;n<=5;n++){const b=document.createElement("button");b.type="button";b.textContent="★";if(n>selected)b.className="off";b.onclick=()=>{selected=n;[...stars.children].forEach((x,i)=>x.classList.toggle("off",i>=n))};stars.append(b)}
-    const review=document.createElement("textarea");review.placeholder="Write your review (optional)";
-    const send=document.createElement("button");send.className="green";send.textContent="Submit Rating";send.onclick=()=>submitRating(d.id,selected,review.value);box.append(h,stars,review,send);
-   }else if(o.rating){const r=document.createElement("p");r.textContent="Your rating: "+"★".repeat(o.rating)+"☆".repeat(5-o.rating)+(o.review?" — "+o.review:"");box.append(r)}
+    const h=document.createElement("h4");
+    h.textContent="⭐ Rate your order";
+
+    const stars=document.createElement("div");
+    stars.className="stars";
+    let selected=5;
+
+    for(let n=1;n<=5;n++){
+     const b=document.createElement("button");
+     b.type="button";
+     b.textContent="★";
+     if(n>selected)b.className="off";
+
+     b.onclick=()=>{
+      selected=n;
+      [...stars.children].forEach((x,i)=>
+       x.classList.toggle("off",i>=n)
+      );
+     };
+     stars.append(b);
+    }
+
+    const review=document.createElement("textarea");
+    review.placeholder="Write your review (optional)";
+
+    const send=document.createElement("button");
+    send.className="green";
+    send.textContent="Submit Rating";
+    send.onclick=()=>submitRating(d.id,selected,review.value);
+
+    box.append(h,stars,review,send);
+
+   }else if(o.rating){
+    const r=document.createElement("p");
+    r.textContent=
+     "Your rating: "+
+     "★".repeat(o.rating)+
+     "☆".repeat(5-o.rating)+
+     (o.review?" — "+o.review:"");
+    box.append(r);
+   }
+
    a.append(box);
   });
+
   startCountdown();
- },e=>{a.textContent="Error: "+e.message});
-}
-function checkOwner(){const ok=isOwner();$("ownerLogin").classList.toggle("hidden",ok);$("ownerPanel").classList.toggle("hidden",!ok);if(ok){loadAllOrders();loadStaffList();loadShopSettings()}}
-$("pImageFile").addEventListener("change",function(){
- const f=this.files[0];if(!f)return;if(!f.type.startsWith("image/"))return alert("Please select an image.");
- const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),scale=Math.min(1,500/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);selectedImage=c.toDataURL("image/jpeg",.48);if(selectedImage.length>650000){selectedImage="";alert("Photo is too large. Choose a smaller image.");return}$("imagePreview").src=selectedImage;$("imagePreview").style.display="block"};im.src=r.result};r.readAsDataURL(f);
-});
-function readQty(id){const a=$(id).value.split(",").map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0);return [...new Set(a)].slice(0,30)}
-async function saveProduct(){
- if(!isOwner())return alert("Owner only!");
- const id=$("editId").value,name=$("pName").value.trim(),description=$("pDescription").value.trim(),units={};
- if(!name)return alert("Product name is required.");
- for(const [key,en,pr,qu,stockId] of [["KG","kgEnabled","kgPrice","kgQuantities","kgStock"],["PCS","pcsEnabled","pcsPrice","pcsQuantities","pcsStock"],["PACKET","packetEnabled","packetPrice","packetQuantities","packetStock"]]){
-  if($(en).checked){const price=Number($(pr).value),quantities=readQty(qu);if(!Number.isFinite(price)||price<=0)return alert(key+" price डालें।");if(!quantities.length)return alert(key+" quantity options डालें।");if(key==="KG"&&quantities.some(n=>n>1000))return alert("KG quantity grams में 1000 तक रखें।");const stock=Number($(stockId).value);if(!Number.isInteger(stock)||stock<0)return alert(key+" का valid stock डालें।");units[key]={enabled:true,price,quantities,stock}}
- }
- if(!Object.keys(units).length)return alert("कम से कम एक Unit चुनें।");
- if(!selectedImage&&!id)return alert("Gallery या Camera से product photo चुनें।");
- const data={name,description,units,available:$("pAvailable").value==="true",updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
- if(selectedImage)data.image=selectedImage;
- try{if(id)await db.collection("products").doc(id).update(data);else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection("products").add(data)}clearProductForm();alert("Product saved successfully!")}
- catch(e){alert("Save failed: "+e.message)}
-}
-function renderOwnerProducts(){
- const a=$("ownerProducts");if(!a)return;a.innerHTML="";
- products.forEach(p=>{
-  const d=document.createElement("div");d.className="card";const b=document.createElement("b");b.textContent=p.name;
-  const desc=document.createElement("p");desc.textContent=p.description||"";const u=getUnits(p);
-  const prices=document.createElement("p");prices.textContent=Object.keys(u).filter(k=>u[k].enabled).map(k=>k+": "+money(u[k].price)+(k==="KG"?"/KG":"/"+k)+" | Stock: "+Number(u[k].stock||0)+(k==="KG"?" g":k==="PCS"?" pcs":" packets")).join(" | ");
-  const status=document.createElement("p");status.textContent=p.available===false?"Not Available":"Available";
-  const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>editProduct(p.id);
-  const toggle=document.createElement("button");toggle.className="secondary";toggle.textContent=p.available===false?"Make Available":"Make Not Available";toggle.onclick=()=>toggleAvailability(p.id,p.available!==false);
-  const del=document.createElement("button");del.className="red";del.textContent="Delete";del.onclick=()=>deleteProduct(p.id);
-  d.append(b,desc,prices,status,edit,toggle,del);a.append(d);
+
+ },e=>{
+  a.textContent="Error: "+e.message;
  });
 }
-function editProduct(id){
- if(!isOwner())return;const p=products.find(x=>x.id===id);if(!p)return;
- $("editId").value=id;$("pName").value=p.name||"";$("pDescription").value=p.description||"";const u=getUnits(p);
- for(const [k,en,pr,qu,stockId] of [["KG","kgEnabled","kgPrice","kgQuantities","kgStock"],["PCS","pcsEnabled","pcsPrice","pcsQuantities","pcsStock"],["PACKET","packetEnabled","packetPrice","packetQuantities","packetStock"]]){
-  $(en).checked=!!u[k]?.enabled;$(pr).value=u[k]?.price??"";$(qu).value=(u[k]?.quantities||[]).join(",");$(stockId).value=u[k]?.stock??0;
- }
- $("pAvailable").value=p.available===false?"false":"true";selectedImage=p.image||"";$("imagePreview").src=selectedImage;$("imagePreview").style.display=selectedImage?"block":"none";$("owner").scrollIntoView({behavior:"smooth"});
-}
-function clearProductForm(){
- ["editId","pName","pDescription","kgPrice","pcsPrice","packetPrice","kgStock","pcsStock","packetStock","pImageFile"].forEach(x=>$(x).value="");
- $("kgEnabled").checked=true;$("pcsEnabled").checked=false;$("packetEnabled").checked=false;
- $("kgQuantities").value="250,500,750,1000";$("pcsQuantities").value="1,2,3,4,5,10";$("packetQuantities").value="1,2,3,4,5";$("pAvailable").value="true";selectedImage="";$("imagePreview").style.display="none";
-}
-async function toggleAvailability(id,old){if(!isOwner())return;try{await db.collection("products").doc(id).update({available:!old})}catch(e){alert(e.message)}}
-async function deleteProduct(id){if(!isOwner()||!confirm("Delete this product?"))return;try{await db.collection("products").doc(id).delete()}catch(e){alert(e.message)}}
-async function createStaff(){
- if(!isOwner())return alert("Owner only!");
- const email=$("staffEmail").value.trim(),password=$("staffPassword").value;
- if(!email||password.length<6)return msg("staffMessage","Staff Email और कम से कम 6 character Password डालें।");
- let newUser=null;
- try{const r=await secondaryAuth.createUserWithEmailAndPassword(email,password);newUser=r.user;await db.collection("users").doc(newUser.uid).set({email,role:"staff",createdAt:firebase.firestore.FieldValue.serverTimestamp()});await secondaryAuth.signOut();$("staffEmail").value="";$("staffPassword").value="";msg("staffMessage","Staff account created successfully.");loadStaffList()}
- catch(e){msg("staffMessage",newUser?"Auth account बना लेकिन role save नहीं हुआ। Firebase Console में जाँचें: "+e.message:"Staff creation failed: "+e.message)}
-}
-async function loadStaffList(){
- if(!isOwner())return;const a=$("staffList");a.textContent="Loading staff...";
- try{const s=await db.collection("users").where("role","==","staff").get();a.innerHTML="";if(s.empty){a.textContent="No staff accounts.";return}
- s.forEach(d=>{const box=document.createElement("div");box.className="card";const t=document.createElement("span");t.textContent=d.data().email||d.id;const b=document.createElement("button");b.className="red";b.textContent="Remove Staff Role";b.onclick=()=>removeStaffRole(d.id);box.append(t,b);a.append(box)});
- }catch(e){a.textContent="Staff list error: "+e.message}
-}
-async function removeStaffRole(uid){if(!isOwner()||!confirm("Remove this staff member's staff access?"))return;try{await db.collection("users").doc(uid).update({role:"customer"});loadStaffList();alert("Staff role removed. Auth account remains active as customer.")}catch(e){alert(e.message)}}
-async function loadAllOrders(){if(isOwner())renderOrders("allOrders",true)}
-async function loadStaffOrders(){if(currentRole==="staff")renderOrders("staffOrders",false)}
-async function setDeliveryEta(orderId,minutes){
- if(!isOwner())return alert("Owner only.");const n=Number(minutes);
- if(!Number.isInteger(n)||n<1||n>1440)return alert("1 से 1440 मिनट तक समय डालें।");
- try{await db.collection("orders").doc(orderId).update({estimatedDeliveryMinutes:n,estimatedDeliveryAt:Date.now()+n*60000,etaUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Delivery time updated.")}catch(e){alert("Delivery time save failed: "+e.message)}
-}
-async function renderOrders(target,owner){
- const a=$(target);a.textContent="Loading orders...";
- try{
-  const s=await db.collection("orders").orderBy("createdAt","desc").get();if(owner)$("orderCount").textContent=s.size;a.innerHTML="";
-  if(s.empty){a.textContent="No orders yet.";return}
-  s.forEach(d=>{
-   const o=d.data(),box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
-   const title=document.createElement("b");title.textContent="Order #"+d.id;
-   const details=document.createElement("p");details.style.whiteSpace="pre-line";details.textContent="Customer: "+(o.customerName||"")+"\nPhone: "+(o.phone||"")+"\nAddress: "+(o.address||"")+"\nAmount: "+money(o.total)+"\nDelivery estimate: "+(o.estimatedDeliveryMinutes?o.estimatedDeliveryMinutes+" minutes":"Not set");
-   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join("\n");box.append(title,details,items);
-   if(o.location){const map=document.createElement("a");map.href="https://www.google.com/maps?q="+o.location.lat+","+o.location.lng;map.target="_blank";map.rel="noopener";map.textContent="📍 Open Customer Location in Maps";box.append(map)}
-   if(owner){const etaLabel=document.createElement("label");etaLabel.textContent="Set estimated delivery time (minutes)";const etaInput=document.createElement("input");etaInput.type="number";etaInput.min="1";etaInput.max="1440";etaInput.placeholder="Example: 40";etaInput.value=o.estimatedDeliveryMinutes||40;const etaBtn=document.createElement("button");etaBtn.className="green";etaBtn.textContent="Save Delivery Time";etaBtn.onclick=()=>setDeliveryEta(d.id,etaInput.value);box.append(etaLabel,etaInput,etaBtn)}
-   const sel=document.createElement("select");
-   ["pending","confirmed","preparing","ready","delivered","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
-   sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);a.append(box);
-  });
- }catch(e){a.textContent="Order error: "+e.message}
-}
-async function changeStatus(id,status){
- if(!isOwner()&&currentRole!=="staff")return;
- try{await db.collection("orders").doc(id).update({status,statusUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Order status updated.");if(isOwner())loadAllOrders();else loadStaffOrders()}
- catch(e){alert("Status update failed: "+e.message)}
-}
-</script>
-</body>
-</html>
