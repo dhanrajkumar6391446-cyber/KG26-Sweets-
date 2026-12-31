@@ -277,142 +277,52 @@ async function submitRating(orderId,stars,review){
 }
 window.liveCustomerOrders={};
 function loadMyOrders(){
- const a=$("myOrders");
- if(unsubscribeMyOrders)unsubscribeMyOrders();
- a.textContent="Loading orders...";
-
- unsubscribeMyOrders=db.collection("orders")
- .where("userId","==",currentUser.uid)
- .onSnapshot(s=>{
-  a.innerHTML="";
-  window.liveCustomerOrders={};
-
-  if(s.empty){
-   a.textContent="No orders found.";
-   if(countdownTimer)clearInterval(countdownTimer);
-   return;
-  }
-
-  s.docs.sort((x,y)=>
-   (y.data().createdAt?.seconds||0)-
-   (x.data().createdAt?.seconds||0)
-  ).forEach(d=>{
-   const o=d.data();
-   window.liveCustomerOrders[d.id]=o;
-
-   const box=document.createElement("div");
-   box.className="card"+
-     (o.status==="cancelled"?" cancelled-card":"");
-
-   const title=document.createElement("h3");
-   title.textContent="Order #"+d.id;
-
-   const total=document.createElement("p");
-   total.textContent="Total: "+money(o.total);
-
-   const status=document.createElement("span");
-   status.className="order-status status-"+(o.status||"pending");
-
-   const names={
-    pending:"🟡 Pending",
-    confirmed:"🟢 Confirmed",
-    preparing:"🔵 Preparing",
-    ready:"🔵 Ready",
-    delivered:"✅ Delivered",
-    cancelled:"❌ Order Cancelled"
-   };
+ const a=$("myOrders");if(unsubscribeMyOrders)unsubscribeMyOrders();a.textContent="Loading orders...";
+ unsubscribeMyOrders=db.collection("orders").where("userId","==",currentUser.uid).onSnapshot(s=>{
+  a.innerHTML="";window.liveCustomerOrders={};
+  if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
+  s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
+   const o=d.data();window.liveCustomerOrders[d.id]=o;
+   const box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
+   const title=document.createElement("h3");title.textContent="Order #"+d.id;
+   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
+   const status=document.createElement("span");status.className="order-status status-"+(o.status||"pending");
+   const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[o.status]||"🟡 Pending";
-
-   const eta=document.createElement("p");
-   eta.className="eta";
-   eta.dataset.etaOrder=d.id;
-   eta.textContent=formatEta(o);
-
-   const items=document.createElement("p");
-   items.textContent=(o.lines||[]).map(x=>
-    x.name+" — "+
-    (x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+
-    " × "+(x.count||1)
-   ).join(", ");
-
+   const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
+   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
    box.append(title,total,status,eta,items);
-
-   // CUSTOMER CONTACT BUTTONS
-   const contactTitle=document.createElement("h4");
-   contactTitle.textContent="📞 Need Help With Your Order?";
-
-   const callBtn=document.createElement("a");
-   callBtn.href="tel:+918235133467";
-   callBtn.textContent="📞 Call Owner";
-   callBtn.style.cssText=
-    "display:inline-block;background:#16834b;color:white;padding:11px 16px;border-radius:8px;text-decoration:none;margin:5px;";
-
-   const whatsappBtn=document.createElement("a");
-   whatsappBtn.href=
-    "https://wa.me/918235133467?text="+
-    encodeURIComponent(
-     "Hello K.G26, I need help with my order: "+d.id
-    );
-   whatsappBtn.target="_blank";
-   whatsappBtn.rel="noopener";
-   whatsappBtn.textContent="💬 WhatsApp Owner";
-   whatsappBtn.style.cssText=
-    "display:inline-block;background:#16834b;color:white;padding:11px 16px;border-radius:8px;text-decoration:none;margin:5px;";
-
-   box.append(contactTitle,callBtn,whatsappBtn);
-
-   // CUSTOMER RATING
-   if(o.status==="delivered"&&!o.rating){
-    const h=document.createElement("h4");
-    h.textContent="⭐ Rate your order";
-
-    const stars=document.createElement("div");
-    stars.className="stars";
-    let selected=5;
-
-    for(let n=1;n<=5;n++){
-     const b=document.createElement("button");
-     b.type="button";
-     b.textContent="★";
-     if(n>selected)b.className="off";
-
-     b.onclick=()=>{
-      selected=n;
-      [...stars.children].forEach((x,i)=>
-       x.classList.toggle("off",i>=n)
-      );
-     };
-     stars.append(b);
-    }
-
-    const review=document.createElement("textarea");
-    review.placeholder="Write your review (optional)";
-
-    const send=document.createElement("button");
-    send.className="green";
-    send.textContent="Submit Rating";
-    send.onclick=()=>submitRating(d.id,selected,review.value);
-
-    box.append(h,stars,review,send);
-
-   }else if(o.rating){
-    const r=document.createElement("p");
-    r.textContent=
-     "Your rating: "+
-     "★".repeat(o.rating)+
-     "☆".repeat(5-o.rating)+
-     (o.review?" — "+o.review:"");
-    box.append(r);
+   // Owner contact is visible only while the order is active.
+   if(o.status!=="delivered" && o.status!=="cancelled"){
+    const contactTitle=document.createElement("h4");
+    contactTitle.textContent="📞 Shop Contact";
+    const phone=document.createElement("p");
+    phone.textContent="Call: +91 82351 33467";
+    const callBtn=document.createElement("a");
+    callBtn.href="tel:+918235133467";
+    callBtn.className="button green";
+    callBtn.textContent="📞 Call Shop";
+    callBtn.style.display="inline-block";
+    callBtn.style.marginRight="8px";
+    const whatsappBtn=document.createElement("a");
+    whatsappBtn.href="https://wa.me/918235133467?text="+encodeURIComponent("Hello K.G26, I am contacting you about my order #"+d.id);
+    whatsappBtn.target="_blank";
+    whatsappBtn.rel="noopener";
+    whatsappBtn.className="button";
+    whatsappBtn.textContent="WhatsApp Shop";
+    whatsappBtn.style.display="inline-block";
+    box.append(contactTitle,phone,callBtn,whatsappBtn);
    }
-
+   if(o.status==="delivered"&&!o.rating){
+    const h=document.createElement("h4");h.textContent="⭐ Rate your order";const stars=document.createElement("div");stars.className="stars";let selected=5;
+    for(let n=1;n<=5;n++){const b=document.createElement("button");b.type="button";b.textContent="★";if(n>selected)b.className="off";b.onclick=()=>{selected=n;[...stars.children].forEach((x,i)=>x.classList.toggle("off",i>=n))};stars.append(b)}
+    const review=document.createElement("textarea");review.placeholder="Write your review (optional)";
+    const send=document.createElement("button");send.className="green";send.textContent="Submit Rating";send.onclick=()=>submitRating(d.id,selected,review.value);box.append(h,stars,review,send);
+   }else if(o.rating){const r=document.createElement("p");r.textContent="Your rating: "+"★".repeat(o.rating)+"☆".repeat(5-o.rating)+(o.review?" — "+o.review:"");box.append(r)}
    a.append(box);
   });
-
   startCountdown();
-
- },e=>{
-  a.textContent="Error: "+e.message;
- });
+ },e=>{a.textContent="Error: "+e.message});
 }
 function checkOwner(){const ok=isOwner();$("ownerLogin").classList.toggle("hidden",ok);$("ownerPanel").classList.toggle("hidden",!ok);if(ok){loadAllOrders();loadStaffList();loadShopSettings()}}
 $("pImageFile").addEventListener("change",function(){
