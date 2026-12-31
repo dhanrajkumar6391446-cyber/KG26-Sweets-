@@ -238,6 +238,7 @@ async function placeOrder(){
  if(!deliveryLocation)return alert("Please select delivery location on the map.");
  try{
   const ref=db.collection("orders").doc(),createdAt=Date.now(),etaMinutes=40;
+  const deliveryOtp=String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,"0");
   await db.runTransaction(async tx=>{
    const productRefs=cart.map(x=>db.collection("products").doc(x.id)),snaps=[];
    for(const pr of productRefs)snaps.push(await tx.get(pr));
@@ -253,14 +254,16 @@ async function placeOrder(){
     const amount=(x.unit==="KG"?x.price*x.quantity/1000:x.price*x.quantity)*x.count;total+=amount;
     lines.push({productId:x.id,name:p.name,unit:x.unit,quantity:x.quantity,count:x.count,price:x.price,amount});
    }
-   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,lines,total,status:"pending",location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,lines,total,status:"pending",deliveryOtp,otpVerified:false,location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  cart=[];updateCartCount();renderCart();msg("orderMessage","Order placed. Order ID: "+ref.id);alert("Thank You! Your Order Has Been Placed Successfully!\nEstimated delivery: 40 minutes\nOrder ID: "+ref.id);showPage("orders");
+  cart=[];updateCartCount();renderCart();msg("orderMessage","Order placed. Order ID: "+ref.id);alert("Thank You! Your Order Has Been Placed Successfully!\nEstimated delivery: 40 minutes\nOrder ID: "+ref.id+"\nYour Delivery OTP: "+deliveryOtp+"\nMy Orders में भी OTP देख सकते हैं।");showPage("orders");
  }catch(e){alert("Order failed: "+e.message)}
 }
+function normalizedOrderStatus(o){return String(o?.status||"pending").trim().toLowerCase()}
 function formatEta(o){
- if(o.status==="cancelled")return "❌ Order Cancelled";
- if(o.status==="delivered")return "✅ Order Delivered";
+ const orderStatus=normalizedOrderStatus(o);
+ if(orderStatus==="cancelled")return "❌ Order Cancelled";
+ if(orderStatus==="delivered")return "✅ Order Delivered";
  if(!o.estimatedDeliveryAt)return "Delivery time will be updated by the shop.";
  const remaining=Math.max(0,Math.ceil((Number(o.estimatedDeliveryAt)-Date.now())/1000));
  if(remaining<=0)return "⏳ Estimated delivery time reached — please contact the shop.";
@@ -282,18 +285,19 @@ function loadMyOrders(){
   a.innerHTML="";window.liveCustomerOrders={};
   if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
   s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
-   const o=d.data();window.liveCustomerOrders[d.id]=o;
-   const box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
+   const o=d.data();const orderStatus=normalizedOrderStatus(o);window.liveCustomerOrders[d.id]={...o,status:orderStatus};
+   const box=document.createElement("div");box.className="card"+(orderStatus==="cancelled"?" cancelled-card":"");
    const title=document.createElement("h3");title.textContent="Order #"+d.id;
    const total=document.createElement("p");total.textContent="Total: "+money(o.total);
-   const status=document.createElement("span");status.className="order-status status-"+(o.status||"pending");
+   const status=document.createElement("span");status.className="order-status status-"+orderStatus;
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
-   status.textContent=names[o.status]||"🟡 Pending";
+   status.textContent=names[orderStatus]||"🟡 Pending";
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
    const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
    box.append(title,total,status,eta,items);
+   if(!["delivered","cancelled"].includes(orderStatus)&&o.deliveryOtp){const otp=document.createElement("p");otp.className="order-status status-confirmed";otp.textContent="🔐 Delivery OTP: "+o.deliveryOtp;box.append(otp)}
    // Owner contact is visible only while the order is active.
-   if(o.status!=="delivered" && o.status!=="cancelled"){
+   if(!["delivered","cancelled"].includes(orderStatus)){
     const contactTitle=document.createElement("h4");
     contactTitle.textContent="📞 Shop Contact";
     const phone=document.createElement("p");
@@ -313,7 +317,7 @@ function loadMyOrders(){
     whatsappBtn.style.display="inline-block";
     box.append(contactTitle,phone,callBtn,whatsappBtn);
    }
-   if(o.status==="delivered"&&!o.rating){
+   if(orderStatus==="delivered"&&!o.rating){
     const h=document.createElement("h4");h.textContent="⭐ Rate your order";const stars=document.createElement("div");stars.className="stars";let selected=5;
     for(let n=1;n<=5;n++){const b=document.createElement("button");b.type="button";b.textContent="★";if(n>selected)b.className="off";b.onclick=()=>{selected=n;[...stars.children].forEach((x,i)=>x.classList.toggle("off",i>=n))};stars.append(b)}
     const review=document.createElement("textarea");review.placeholder="Write your review (optional)";
@@ -407,12 +411,30 @@ async function renderOrders(target,owner){
    if(o.location){const map=document.createElement("a");map.href="https://www.google.com/maps?q="+o.location.lat+","+o.location.lng;map.target="_blank";map.rel="noopener";map.textContent="📍 Open Customer Location in Maps";box.append(map)}
    if(owner){const etaLabel=document.createElement("label");etaLabel.textContent="Set estimated delivery time (minutes)";const etaInput=document.createElement("input");etaInput.type="number";etaInput.min="1";etaInput.max="1440";etaInput.placeholder="Example: 40";etaInput.value=o.estimatedDeliveryMinutes||40;const etaBtn=document.createElement("button");etaBtn.className="green";etaBtn.textContent="Save Delivery Time";etaBtn.onclick=()=>setDeliveryEta(d.id,etaInput.value);box.append(etaLabel,etaInput,etaBtn)}
    const sel=document.createElement("select");
-   ["pending","confirmed","preparing","ready","delivered","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
-   sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);a.append(box);
+   ["pending","confirmed","preparing","ready","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
+   sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);
+   if(!["delivered","cancelled"].includes(normalizedOrderStatus(o))){
+    const otpLabel=document.createElement("label");otpLabel.textContent="Customer से 4 अंकों का Delivery OTP लें";
+    const otpInput=document.createElement("input");otpInput.type="text";otpInput.inputMode="numeric";otpInput.maxLength=4;otpInput.placeholder="Enter 4-digit OTP";
+    const verify=document.createElement("button");verify.className="green";verify.textContent="Verify OTP & Mark Delivered";verify.onclick=()=>verifyDeliveryOtp(d.id,o.deliveryOtp,otpInput.value,verify);
+    box.append(otpLabel,otpInput,verify);
+   }else if(normalizedOrderStatus(o)==="delivered"){const done=document.createElement("p");done.textContent="✅ Delivery OTP verified: "+(o.otpVerified?"Yes":"Not recorded");box.append(done)}
+   a.append(box);
   });
  }catch(e){a.textContent="Order error: "+e.message}
 }
+async function verifyDeliveryOtp(id,expectedOtp,enteredOtp,button){
+ if(!isOwner()&&currentRole!=="staff")return alert("Owner/Staff access only.");
+ const value=String(enteredOtp||"").trim();
+ if(!/^\d{4}$/.test(value))return alert("4 अंकों का OTP डालें।");
+ if(!expectedOtp)return alert("इस पुराने ऑर्डर में OTP उपलब्ध नहीं है।");
+ if(value!==String(expectedOtp))return alert("गलत OTP! ऑर्डर Delivered नहीं हुआ।");
+ button.disabled=true;
+ try{await db.collection("orders").doc(id).update({status:"delivered",otpVerified:true,otpVerifiedBy:currentUser.uid,otpVerifiedAt:firebase.firestore.FieldValue.serverTimestamp(),statusUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("OTP सही है। Order Delivered हो गया।");if(isOwner())loadAllOrders();else loadStaffOrders()}
+ catch(e){button.disabled=false;alert("OTP verification failed: "+e.message)}
+}
 async function changeStatus(id,status){
+ if(status==="delivered")return alert("Delivered करने के लिए Customer का 4-digit OTP verify करें।");
  if(!isOwner()&&currentRole!=="staff")return;
  try{await db.collection("orders").doc(id).update({status,statusUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Order status updated.");if(isOwner())loadAllOrders();else loadStaffOrders()}
  catch(e){alert("Status update failed: "+e.message)}
