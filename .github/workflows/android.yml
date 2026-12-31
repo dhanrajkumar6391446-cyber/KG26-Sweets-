@@ -32,10 +32,15 @@ jobs:
           cp index.html www/index.html
           npm init -y
           npm install @capacitor/core@7 @capacitor/android@7
-          npm install -D @capacitor/cli@7
+          npm install -D @capacitor/cli@7 @capacitor/assets
           npx cap init "K.G26 Sweets & Snacks" "com.kg26.sweets" --web-dir www
           npx cap add android
           npx cap sync android
+
+      - name: Generate K.G26 App Icon
+        run: |
+          test -f assets/icon.png || (echo "ERROR: assets/icon.png missing" && exit 1)
+          npx capacitor-assets generate --android
 
       - name: Add Android location permissions
         run: |
