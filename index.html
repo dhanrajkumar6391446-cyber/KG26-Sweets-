@@ -148,7 +148,7 @@ const firebaseConfig={
  measurementId:"G-81J52PYWGC"
 };
 firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore(),functions=firebase.app().functions("asia-south1");
+const auth=firebase.auth(),db=firebase.firestore();
 const OWNER_UID="kOJvCCuvuGd0plfIN47HxsrFRI43";
 const secondaryApp=firebase.initializeApp(firebaseConfig,"StaffCreator"),secondaryAuth=secondaryApp.auth();
 
@@ -270,6 +270,7 @@ async function placeOrder(){
  if(!deliveryLocation)return alert("Please select delivery location on the map.");
  try{
   const ref=db.collection("orders").doc(),createdAt=Date.now(),etaMinutes=40;
+  const deliveryOtp=String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,"0");
   await db.runTransaction(async tx=>{
    const productRefs=cart.map(x=>db.collection("products").doc(x.id)),snaps=[];
    for(const pr of productRefs)snaps.push(await tx.get(pr));
@@ -285,9 +286,9 @@ async function placeOrder(){
     const amount=(x.unit==="KG"?x.price*x.quantity/1000:x.price*x.quantity)*x.count;total+=amount;
     lines.push({productId:x.id,name:p.name,unit:x.unit,quantity:x.quantity,count:x.count,price:x.price,amount});
    }
-   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,lines,total,status:"pending",location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,lines,total,status:"pending",deliveryOtp,otpVerified:false,location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  cart=[];updateCartCount();renderCart();msg("orderMessage","Order placed successfully.");showPage("orders");showThankYou();
+  cart=[];updateCartCount();renderCart();msg("orderMessage","Order placed successfully.");alert("Thank You! Your Order Has Been Placed Successfully!\nYour Delivery OTP: "+deliveryOtp+"\nइसे डिलीवरी के समय Owner/Staff को बताएं।\nEstimated delivery: 40 minutes\nOrder ID: "+ref.id);showPage("orders");showThankYou();
  }catch(e){alert("Order failed: "+e.message)}
 }
 function showThankYou(){
@@ -336,9 +337,9 @@ function loadMyOrders(){
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[o.status]||"🟡 Pending";
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
-   if(o.status==="ready"){const otpBtn=document.createElement("button");otpBtn.className="green";otpBtn.textContent="Show Delivery OTP";otpBtn.onclick=async()=>{otpBtn.disabled=true;try{const r=await functions.httpsCallable("getDeliveryOtp")({orderId:d.id});alert("Your Delivery OTP: "+r.data.otp+"\nइसे delivery staff को बताएं।")}catch(e){alert("OTP अभी उपलब्ध नहीं है: "+e.message)}finally{otpBtn.disabled=false}};box.append(otpBtn)}
    const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
    box.append(title,total,status,eta,items);
+   if(!["delivered","cancelled"].includes(o.status)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
    // Owner contact is visible only while the order is active.
    if(o.status!=="delivered" && o.status!=="cancelled"){
     const contactTitle=document.createElement("h4");
@@ -441,6 +442,145 @@ async function setDeliveryEta(orderId,minutes){
  if(!Number.isInteger(n)||n<1||n>1440)return alert("1 से 1440 मिनट तक समय डालें।");
  try{await db.collection("orders").doc(orderId).update({estimatedDeliveryMinutes:n,estimatedDeliveryAt:Date.now()+n*60000,etaUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Delivery time updated.")}catch(e){alert("Delivery time save failed: "+e.message)}
 }
+function normalizedOrderStatus(o){return String(o?.status||"pending").trim().toLowerCase()}
+function formatEta(o){
+ const orderStatus=normalizedOrderStatus(o);
+ if(orderStatus==="cancelled")return "❌ Order Cancelled";
+ if(orderStatus==="delivered")return "✅ Order Delivered";
+ if(!o.estimatedDeliveryAt)return "Delivery time will be updated by the shop.";
+ const remaining=Math.max(0,Math.ceil((Number(o.estimatedDeliveryAt)-Date.now())/1000));
+ if(remaining<=0)return "⏳ Estimated delivery time reached — please contact the shop.";
+ return "🚚 Estimated delivery: "+Math.floor(remaining/60)+" min "+String(remaining%60).padStart(2,"0")+" sec";
+}
+function startCountdown(){
+ if(countdownTimer)clearInterval(countdownTimer);
+ countdownTimer=setInterval(()=>document.querySelectorAll("[data-eta-order]").forEach(el=>{const o=window.liveCustomerOrders?.[el.dataset.etaOrder];if(o)el.textContent=formatEta(o)}),1000);
+}
+async function submitRating(orderId,stars,review){
+ if(!currentUser)return;
+ try{await db.collection("orders").doc(orderId).update({rating:Number(stars),review:String(review||"").trim(),ratedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Thank you for rating K.G26!");}
+ catch(e){alert("Rating save failed: "+e.message+". Firestore rules में customer rating update की अनुमति जोड़नी होगी।")}
+}
+window.liveCustomerOrders={};
+function loadMyOrders(){
+ const a=$("myOrders");if(unsubscribeMyOrders)unsubscribeMyOrders();a.textContent="Loading orders...";
+ unsubscribeMyOrders=db.collection("orders").where("userId","==",currentUser.uid).onSnapshot(s=>{
+  a.innerHTML="";window.liveCustomerOrders={};
+  if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
+  s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
+   const o=d.data();const orderStatus=normalizedOrderStatus(o);window.liveCustomerOrders[d.id]={...o,status:orderStatus};
+   const box=document.createElement("div");box.className="card"+(orderStatus==="cancelled"?" cancelled-card":"");
+   const title=document.createElement("h3");title.textContent="Order #"+d.id;
+   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
+   const status=document.createElement("span");status.className="order-status status-"+orderStatus;
+   const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
+   status.textContent=names[orderStatus]||"🟡 Pending";
+   const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
+   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
+   box.append(title,total,status,eta,items);
+   if(!["delivered","cancelled"].includes(orderStatus)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
+   // Owner contact is visible only while the order is active.
+   if(!["delivered","cancelled"].includes(orderStatus)){
+    const contactTitle=document.createElement("h4");
+    contactTitle.textContent="📞 Shop Contact";
+    const phone=document.createElement("p");
+    phone.textContent="Call: +91 82351 33467";
+    const callBtn=document.createElement("a");
+    callBtn.href="tel:+918235133467";
+    callBtn.className="button green";
+    callBtn.textContent="📞 Call Shop";
+    callBtn.style.display="inline-block";
+    callBtn.style.marginRight="8px";
+    const whatsappBtn=document.createElement("a");
+    whatsappBtn.href="https://wa.me/918235133467?text="+encodeURIComponent("Hello K.G26, I am contacting you about my order #"+d.id);
+    whatsappBtn.target="_blank";
+    whatsappBtn.rel="noopener";
+    whatsappBtn.className="button";
+    whatsappBtn.textContent="WhatsApp Shop";
+    whatsappBtn.style.display="inline-block";
+    box.append(contactTitle,phone,callBtn,whatsappBtn);
+   }
+   if(orderStatus==="delivered"&&!o.rating){
+    const h=document.createElement("h4");h.textContent="⭐ Rate your order";const stars=document.createElement("div");stars.className="stars";let selected=5;
+    for(let n=1;n<=5;n++){const b=document.createElement("button");b.type="button";b.textContent="★";if(n>selected)b.className="off";b.onclick=()=>{selected=n;[...stars.children].forEach((x,i)=>x.classList.toggle("off",i>=n))};stars.append(b)}
+    const review=document.createElement("textarea");review.placeholder="Write your review (optional)";
+    const send=document.createElement("button");send.className="green";send.textContent="Submit Rating";send.onclick=()=>submitRating(d.id,selected,review.value);box.append(h,stars,review,send);
+   }else if(o.rating){const r=document.createElement("p");r.textContent="Your rating: "+"★".repeat(o.rating)+"☆".repeat(5-o.rating)+(o.review?" — "+o.review:"");box.append(r)}
+   a.append(box);
+  });
+  startCountdown();
+ },e=>{a.textContent="Error: "+e.message});
+}
+function checkOwner(){const ok=isOwner();$("ownerLogin").classList.toggle("hidden",ok);$("ownerPanel").classList.toggle("hidden",!ok);if(ok){loadAllOrders();loadStaffList();loadShopSettings()}}
+$("pImageFile").addEventListener("change",function(){
+ const f=this.files[0];if(!f)return;if(!f.type.startsWith("image/"))return alert("Please select an image.");
+ const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),scale=Math.min(1,500/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);selectedImage=c.toDataURL("image/jpeg",.48);if(selectedImage.length>650000){selectedImage="";alert("Photo is too large. Choose a smaller image.");return}$("imagePreview").src=selectedImage;$("imagePreview").style.display="block"};im.src=r.result};r.readAsDataURL(f);
+});
+function readQty(id){const a=$(id).value.split(",").map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0);return [...new Set(a)].slice(0,30)}
+async function saveProduct(){
+ if(!isOwner())return alert("Owner only!");
+ const id=$("editId").value,name=$("pName").value.trim(),description=$("pDescription").value.trim(),units={};
+ if(!name)return alert("Product name is required.");
+ for(const [key,en,pr,qu,stockId] of [["KG","kgEnabled","kgPrice","kgQuantities","kgStock"],["PCS","pcsEnabled","pcsPrice","pcsQuantities","pcsStock"],["PACKET","packetEnabled","packetPrice","packetQuantities","packetStock"]]){
+  if($(en).checked){const price=Number($(pr).value),quantities=readQty(qu);if(!Number.isFinite(price)||price<=0)return alert(key+" price डालें।");if(!quantities.length)return alert(key+" quantity options डालें।");if(key==="KG"&&quantities.some(n=>n>1000))return alert("KG quantity grams में 1000 तक रखें।");const stock=Number($(stockId).value);if(!Number.isInteger(stock)||stock<0)return alert(key+" का valid stock डालें।");units[key]={enabled:true,price,quantities,stock}}
+ }
+ if(!Object.keys(units).length)return alert("कम से कम एक Unit चुनें।");
+ if(!selectedImage&&!id)return alert("Gallery या Camera से product photo चुनें।");
+ const data={name,description,units,available:$("pAvailable").value==="true",updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+ if(selectedImage)data.image=selectedImage;
+ try{if(id)await db.collection("products").doc(id).update(data);else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection("products").add(data)}clearProductForm();alert("Product saved successfully!")}
+ catch(e){alert("Save failed: "+e.message)}
+}
+function renderOwnerProducts(){
+ const a=$("ownerProducts");if(!a)return;a.innerHTML="";
+ products.forEach(p=>{
+  const d=document.createElement("div");d.className="card";const b=document.createElement("b");b.textContent=p.name;
+  const desc=document.createElement("p");desc.textContent=p.description||"";const u=getUnits(p);
+  const prices=document.createElement("p");prices.textContent=Object.keys(u).filter(k=>u[k].enabled).map(k=>k+": "+money(u[k].price)+(k==="KG"?"/KG":"/"+k)+" | Stock: "+Number(u[k].stock||0)+(k==="KG"?" g":k==="PCS"?" pcs":" packets")).join(" | ");
+  const status=document.createElement("p");status.textContent=p.available===false?"Not Available":"Available";
+  const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>editProduct(p.id);
+  const toggle=document.createElement("button");toggle.className="secondary";toggle.textContent=p.available===false?"Make Available":"Make Not Available";toggle.onclick=()=>toggleAvailability(p.id,p.available!==false);
+  const del=document.createElement("button");del.className="red";del.textContent="Delete";del.onclick=()=>deleteProduct(p.id);
+  d.append(b,desc,prices,status,edit,toggle,del);a.append(d);
+ });
+}
+function editProduct(id){
+ if(!isOwner())return;const p=products.find(x=>x.id===id);if(!p)return;
+ $("editId").value=id;$("pName").value=p.name||"";$("pDescription").value=p.description||"";const u=getUnits(p);
+ for(const [k,en,pr,qu,stockId] of [["KG","kgEnabled","kgPrice","kgQuantities","kgStock"],["PCS","pcsEnabled","pcsPrice","pcsQuantities","pcsStock"],["PACKET","packetEnabled","packetPrice","packetQuantities","packetStock"]]){
+  $(en).checked=!!u[k]?.enabled;$(pr).value=u[k]?.price??"";$(qu).value=(u[k]?.quantities||[]).join(",");$(stockId).value=u[k]?.stock??0;
+ }
+ $("pAvailable").value=p.available===false?"false":"true";selectedImage=p.image||"";$("imagePreview").src=selectedImage;$("imagePreview").style.display=selectedImage?"block":"none";$("owner").scrollIntoView({behavior:"smooth"});
+}
+function clearProductForm(){
+ ["editId","pName","pDescription","kgPrice","pcsPrice","packetPrice","kgStock","pcsStock","packetStock","pImageFile"].forEach(x=>$(x).value="");
+ $("kgEnabled").checked=true;$("pcsEnabled").checked=false;$("packetEnabled").checked=false;
+ $("kgQuantities").value="250,500,750,1000";$("pcsQuantities").value="1,2,3,4,5,10";$("packetQuantities").value="1,2,3,4,5";$("pAvailable").value="true";selectedImage="";$("imagePreview").style.display="none";
+}
+async function toggleAvailability(id,old){if(!isOwner())return;try{await db.collection("products").doc(id).update({available:!old})}catch(e){alert(e.message)}}
+async function deleteProduct(id){if(!isOwner()||!confirm("Delete this product?"))return;try{await db.collection("products").doc(id).delete()}catch(e){alert(e.message)}}
+async function createStaff(){
+ if(!isOwner())return alert("Owner only!");
+ const email=$("staffEmail").value.trim(),password=$("staffPassword").value;
+ if(!email||password.length<6)return msg("staffMessage","Staff Email और कम से कम 6 character Password डालें।");
+ let newUser=null;
+ try{const r=await secondaryAuth.createUserWithEmailAndPassword(email,password);newUser=r.user;await db.collection("users").doc(newUser.uid).set({email,role:"staff",createdAt:firebase.firestore.FieldValue.serverTimestamp()});await secondaryAuth.signOut();$("staffEmail").value="";$("staffPassword").value="";msg("staffMessage","Staff account created successfully.");loadStaffList()}
+ catch(e){msg("staffMessage",newUser?"Auth account बना लेकिन role save नहीं हुआ। Firebase Console में जाँचें: "+e.message:"Staff creation failed: "+e.message)}
+}
+async function loadStaffList(){
+ if(!isOwner())return;const a=$("staffList");a.textContent="Loading staff...";
+ try{const s=await db.collection("users").where("role","==","staff").get();a.innerHTML="";if(s.empty){a.textContent="No staff accounts.";return}
+ s.forEach(d=>{const box=document.createElement("div");box.className="card";const t=document.createElement("span");t.textContent=d.data().email||d.id;const b=document.createElement("button");b.className="red";b.textContent="Remove Staff Role";b.onclick=()=>removeStaffRole(d.id);box.append(t,b);a.append(box)});
+ }catch(e){a.textContent="Staff list error: "+e.message}
+}
+async function removeStaffRole(uid){if(!isOwner()||!confirm("Remove this staff member's staff access?"))return;try{await db.collection("users").doc(uid).update({role:"customer"});loadStaffList();alert("Staff role removed. Auth account remains active as customer.")}catch(e){alert(e.message)}}
+async function loadAllOrders(){if(isOwner())renderOrders("allOrders",true)}
+async function loadStaffOrders(){if(currentRole==="staff")renderOrders("staffOrders",false)}
+async function setDeliveryEta(orderId,minutes){
+ if(!isOwner())return alert("Owner only.");const n=Number(minutes);
+ if(!Number.isInteger(n)||n<1||n>1440)return alert("1 से 1440 मिनट तक समय डालें।");
+ try{await db.collection("orders").doc(orderId).update({estimatedDeliveryMinutes:n,estimatedDeliveryAt:Date.now()+n*60000,etaUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Delivery time updated.")}catch(e){alert("Delivery time save failed: "+e.message)}
+}
 async function renderOrders(target,owner){
  const a=$(target);a.textContent="Loading orders...";
  try{
@@ -456,14 +596,34 @@ async function renderOrders(target,owner){
    const sel=document.createElement("select");
    ["pending","confirmed","preparing","ready","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
    sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);
-   if(o.status==="ready" && !owner){const otpInput=document.createElement("input");otpInput.inputMode="numeric";otpInput.maxLength=6;otpInput.placeholder="Customer 6-digit OTP";const verifyBtn=document.createElement("button");verifyBtn.className="green";verifyBtn.textContent="Verify OTP & Mark Delivered";verifyBtn.onclick=async()=>{if(!/^\d{6}$/.test(otpInput.value))return alert("6 digit OTP डालें।");verifyBtn.disabled=true;try{await functions.httpsCallable("verifyDeliveryOtp")({orderId:d.id,otp:otpInput.value});alert("OTP verified. Order delivered!");loadStaffOrders()}catch(e){alert("OTP verification failed: "+e.message)}finally{verifyBtn.disabled=false}};box.append(otpInput,verifyBtn)}
+   if(!["delivered","cancelled"].includes(normalizedOrderStatus(o))){
+    const otpLabel=document.createElement("label");otpLabel.textContent="Customer का 4-digit Delivery OTP डालें (Owner/Staff)";
+    const otpInput=document.createElement("input");otpInput.type="text";otpInput.inputMode="numeric";otpInput.maxLength=4;otpInput.placeholder="Enter 4-digit OTP";
+    const verifyBtn=document.createElement("button");verifyBtn.className="green";verifyBtn.textContent="Verify OTP & Mark Delivered";verifyBtn.onclick=()=>verifyDeliveryOtp(d.id,otpInput.value);
+    box.append(otpLabel,otpInput,verifyBtn);
+   }else if(normalizedOrderStatus(o)==="delivered"){const done=document.createElement("p");done.className="status";done.textContent="✅ Delivery OTP verified";box.append(done)}
    a.append(box);
   });
  }catch(e){a.textContent="Order error: "+e.message}
 }
+async function verifyDeliveryOtp(id,enteredOtp){
+ if(!isOwner()&&currentRole!=="staff")return alert("Only Owner/Staff can verify delivery OTP.");
+ const otp=String(enteredOtp||"").trim();if(!/^\d{4}$/.test(otp))return alert("4 अंकों का सही OTP डालें।");
+ try{
+  const ref=db.collection("orders").doc(id);
+  await db.runTransaction(async tx=>{
+   const snap=await tx.get(ref);if(!snap.exists)throw new Error("Order not found.");
+   const o=snap.data();if(normalizedOrderStatus(o)==="cancelled")throw new Error("Cancelled order cannot be delivered.");
+   if(normalizedOrderStatus(o)==="delivered")throw new Error("Order is already delivered.");
+   if(String(o.deliveryOtp||"")!==otp)throw new Error("गलत OTP। ग्राहक से दोबारा पूछें।");
+   tx.update(ref,{status:"delivered",otpVerified:true,otpVerifiedAt:firebase.firestore.FieldValue.serverTimestamp(),otpVerifiedBy:currentUser.uid,statusUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+  alert("OTP verified. Order marked Delivered.");if(isOwner())loadAllOrders();else loadStaffOrders();
+ }catch(e){alert("OTP verification failed: "+e.message)}
+}
 async function changeStatus(id,status){
  if(!isOwner()&&currentRole!=="staff")return;
- if(status==="delivered")return alert("Delivered करने के लिए customer का 6-digit OTP verify करना जरूरी है।");
+ if(status==="delivered")return alert("Delivered करने के लिए ग्राहक का 4-digit OTP verify करें।");
  try{await db.collection("orders").doc(id).update({status,statusUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Order status updated.");if(isOwner())loadAllOrders();else loadStaffOrders()}
  catch(e){alert("Status update failed: "+e.message)}
 }
