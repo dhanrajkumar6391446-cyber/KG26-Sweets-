@@ -101,7 +101,7 @@ body.modal-open{overflow:hidden}
 <section id="owner" class="hidden">
 <div id="ownerLogin" class="card"><h2>Owner Dashboard</h2><p>यह Dashboard केवल Owner के लिए है।</p></div>
 <div id="ownerPanel" class="hidden">
-<div class="card"><h2>📊 Owner Dashboard</h2>Products: <b id="productCount">0</b><br>Orders: <b id="orderCount">0</b></div>
+<div class="card"><h2>📊 Owner Dashboard</h2>Products: <b id="productCount">0</b><br>Orders: <b id="orderCount">0</b><div style="margin-top:16px"><button class="green" style="width:100%;padding:14px;font-size:17px" onclick="showPage('ownerOrdersPage')">📦 Owner Orders</button></div></div>
 <div class="card"><h3>➕ Add / Edit Product</h3>
 <input id="editId" type="hidden"><label>Product Name</label><input id="pName" placeholder="Product Name">
 <label>Product Description</label><textarea id="pDescription" placeholder="मिठाई की सामग्री, स्वाद, विशेष जानकारी आदि"></textarea>
@@ -123,7 +123,9 @@ body.modal-open{overflow:hidden}
 </div>
 </section>
 
-<section id="staff" class="hidden"><div class="card"><h2>Staff Panel</h2><p>Customer Orders देखें और Status बदलें।</p><div id="staffOrders"></div></div></section>
+<section id="staff" class="hidden"><div class="card"><h2>Staff Panel</h2><p>Customer Orders देखें और Status बदलें।</p><button class="green" style="width:100%;padding:14px;font-size:17px" onclick="showPage('staffOrdersPage')">📦 Staff Orders</button></div><div class="card"><h3>Customer Orders</h3><div id="staffOrders"></div></div></section>
+<section id="ownerOrdersPage" class="hidden"><div class="card"><h2>📦 Owner Orders</h2><button class="secondary" onclick="showPage('owner')">← Back to Owner Dashboard</button><div id="ownerOrdersList"></div></div></section>
+<section id="staffOrdersPage" class="hidden"><div class="card"><h2>📦 Staff Orders</h2><button class="secondary" onclick="showPage('staff')">← Back to Staff Panel</button><div id="staffOrdersList"></div></div></section>
 </main>
 <footer>© 2026 K.G26 Sweets & Snacks</footer>
 
@@ -173,16 +175,18 @@ async function saveShopSettings(){
 }
 function showPage(id){
  if(!currentUser){showLogin();return}
- if(id==="owner"&&!isOwner())return alert("Owner access only.");
- if(id==="staff"&&currentRole!=="staff")return alert("Staff access only.");
- ["home","cart","orders","owner","staff"].forEach(x=>$(x).classList.add("hidden"));
+ if((id==="owner"||id==="ownerOrdersPage")&&!isOwner())return alert("Owner access only.");
+ if((id==="staff"||id==="staffOrdersPage")&&currentRole!=="staff")return alert("Staff access only.");
+ ["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"));
  $(id).classList.remove("hidden");
  if(id==="cart"){renderCart();setTimeout(initDeliveryMap,250)}
  if(id==="orders")loadMyOrders();
  if(id==="owner")checkOwner();
  if(id==="staff")loadStaffOrders();
+ if(id==="ownerOrdersPage")renderOrders("ownerOrdersList",true);
+ if(id==="staffOrdersPage")renderOrders("staffOrdersList",false);
 }
-function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff"].forEach(x=>$(x).classList.add("hidden"))}
+function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"))}
 async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
 async function register(){
  try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){msg("authMessage",e.message)}
