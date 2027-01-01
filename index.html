@@ -43,6 +43,16 @@ a{color:#8b251d}hr{border:0;border-top:1px solid #eee;margin:14px}
 .thankyou-ok{display:block;width:min(78%,300px);margin:0 auto;background:#079b22;color:#fff;font-size:27px;font-weight:bold;padding:15px 20px;border-radius:40px}
 .thankyou-ok:active{transform:scale(.98)}
 body.modal-open{overflow:hidden}
+.rohan-signature{
+  text-align:center;
+  color:#bdbdbd;
+  font-size:28px;
+  font-weight:600;
+  font-style:italic;
+  opacity:0.65;
+  margin:35px 0 15px;
+  letter-spacing:1px;
+}
 </style>
 </head>
 <body>
@@ -58,10 +68,11 @@ body.modal-open{overflow:hidden}
 <main>
 <section id="loginPage" class="card">
 <h2>Customer Login / Registration</h2>
-<p class="small">Customer और Staff अपने Email और Password से Login करें।</p>
 <input id="email" type="email" placeholder="Email / Gmail">
 <input id="password" type="password" placeholder="Password (minimum 6 characters)">
 <button onclick="login()">Login</button><button class="green" onclick="register()">Create Customer Account</button>
+<hr>
+<p class="rohan-signature">Rohan</p>
 <p id="authMessage" class="small"></p>
 </section>
 
