@@ -7,6 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -147,7 +148,7 @@ const firebaseConfig={
  measurementId:"G-81J52PYWGC"
 };
 firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore();
+const auth=firebase.auth(),db=firebase.firestore(),functions=firebase.app().functions("asia-south1");
 const OWNER_UID="kOJvCCuvuGd0plfIN47HxsrFRI43";
 const secondaryApp=firebase.initializeApp(firebaseConfig,"StaffCreator"),secondaryAuth=secondaryApp.auth();
 
@@ -212,6 +213,7 @@ function renderProducts(){
   const img=document.createElement("img");img.src=p.image||"https://placehold.co/400x200?text=K.G26";img.alt=p.name||"Product";
   const h=document.createElement("h3");h.textContent=p.name||"";
   const desc=document.createElement("p");desc.textContent=p.description||"";
+  const salesInfo=document.createElement("p");salesInfo.className="status";salesInfo.textContent=Number(p.salesCount||0)>0?"🔥 Popular • Sold "+Number(p.salesCount||0):"";
   const avail=p.available!==false,st=document.createElement("p");st.className="status";st.textContent=avail?"🟢 Available":"🔴 Not Available";
   const units=getUnits(p),enabled=Object.keys(units).filter(k=>units[k]&&units[k].enabled);
   const unitSel=document.createElement("select"),qtySel=document.createElement("select"),price=document.createElement("p");price.className="price";
@@ -220,7 +222,7 @@ function renderProducts(){
   unitSel.onchange=refresh;if(enabled.length)refresh();
   const add=document.createElement("button");add.textContent="Add to Cart";add.disabled=!avail||!enabled.length||!enabled.some(k=>Number(units[k].stock||0)>0);
   add.onclick=()=>{const k=unitSel.value,u=units[k],qty=Number(qtySel.value);if(!u||!qty)return;addCart(p,k,qty,Number(u.price))};
-  card.append(img,h,desc,st,unitSel,qtySel,price,add);area.appendChild(card);
+  card.append(img,h,desc,salesInfo,st,unitSel,qtySel,price,add);area.appendChild(card);
  });
 }
 function addCart(p,unit,quantity,price){
@@ -334,6 +336,7 @@ function loadMyOrders(){
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[o.status]||"🟡 Pending";
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
+   if(o.status==="ready"){const otpBtn=document.createElement("button");otpBtn.className="green";otpBtn.textContent="Show Delivery OTP";otpBtn.onclick=async()=>{otpBtn.disabled=true;try{const r=await functions.httpsCallable("getDeliveryOtp")({orderId:d.id});alert("Your Delivery OTP: "+r.data.otp+"\nइसे delivery staff को बताएं।")}catch(e){alert("OTP अभी उपलब्ध नहीं है: "+e.message)}finally{otpBtn.disabled=false}};box.append(otpBtn)}
    const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
    box.append(title,total,status,eta,items);
    // Owner contact is visible only while the order is active.
@@ -385,7 +388,7 @@ async function saveProduct(){
  if(!selectedImage&&!id)return alert("Gallery या Camera से product photo चुनें।");
  const data={name,description,units,available:$("pAvailable").value==="true",updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
  if(selectedImage)data.image=selectedImage;
- try{if(id)await db.collection("products").doc(id).update(data);else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection("products").add(data)}clearProductForm();alert("Product saved successfully!")}
+ try{if(id)await db.collection("products").doc(id).update(data);else{data.salesCount=0;data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection("products").add(data)}clearProductForm();alert("Product saved successfully!")}
  catch(e){alert("Save failed: "+e.message)}
 }
 function renderOwnerProducts(){
@@ -394,7 +397,7 @@ function renderOwnerProducts(){
   const d=document.createElement("div");d.className="card";const b=document.createElement("b");b.textContent=p.name;
   const desc=document.createElement("p");desc.textContent=p.description||"";const u=getUnits(p);
   const prices=document.createElement("p");prices.textContent=Object.keys(u).filter(k=>u[k].enabled).map(k=>k+": "+money(u[k].price)+(k==="KG"?"/KG":"/"+k)+" | Stock: "+Number(u[k].stock||0)+(k==="KG"?" g":k==="PCS"?" pcs":" packets")).join(" | ");
-  const status=document.createElement("p");status.textContent=p.available===false?"Not Available":"Available";
+  const status=document.createElement("p");status.textContent=(p.available===false?"Not Available":"Available")+" | Sold: "+Number(p.salesCount||0);
   const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>editProduct(p.id);
   const toggle=document.createElement("button");toggle.className="secondary";toggle.textContent=p.available===false?"Make Available":"Make Not Available";toggle.onclick=()=>toggleAvailability(p.id,p.available!==false);
   const del=document.createElement("button");del.className="red";del.textContent="Delete";del.onclick=()=>deleteProduct(p.id);
@@ -451,13 +454,16 @@ async function renderOrders(target,owner){
    if(o.location){const map=document.createElement("a");map.href="https://www.google.com/maps?q="+o.location.lat+","+o.location.lng;map.target="_blank";map.rel="noopener";map.textContent="📍 Open Customer Location in Maps";box.append(map)}
    if(owner){const etaLabel=document.createElement("label");etaLabel.textContent="Set estimated delivery time (minutes)";const etaInput=document.createElement("input");etaInput.type="number";etaInput.min="1";etaInput.max="1440";etaInput.placeholder="Example: 40";etaInput.value=o.estimatedDeliveryMinutes||40;const etaBtn=document.createElement("button");etaBtn.className="green";etaBtn.textContent="Save Delivery Time";etaBtn.onclick=()=>setDeliveryEta(d.id,etaInput.value);box.append(etaLabel,etaInput,etaBtn)}
    const sel=document.createElement("select");
-   ["pending","confirmed","preparing","ready","delivered","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
-   sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);a.append(box);
+   ["pending","confirmed","preparing","ready","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
+   sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);
+   if(o.status==="ready" && !owner){const otpInput=document.createElement("input");otpInput.inputMode="numeric";otpInput.maxLength=6;otpInput.placeholder="Customer 6-digit OTP";const verifyBtn=document.createElement("button");verifyBtn.className="green";verifyBtn.textContent="Verify OTP & Mark Delivered";verifyBtn.onclick=async()=>{if(!/^\d{6}$/.test(otpInput.value))return alert("6 digit OTP डालें।");verifyBtn.disabled=true;try{await functions.httpsCallable("verifyDeliveryOtp")({orderId:d.id,otp:otpInput.value});alert("OTP verified. Order delivered!");loadStaffOrders()}catch(e){alert("OTP verification failed: "+e.message)}finally{verifyBtn.disabled=false}};box.append(otpInput,verifyBtn)}
+   a.append(box);
   });
  }catch(e){a.textContent="Order error: "+e.message}
 }
 async function changeStatus(id,status){
  if(!isOwner()&&currentRole!=="staff")return;
+ if(status==="delivered")return alert("Delivered करने के लिए customer का 6-digit OTP verify करना जरूरी है।");
  try{await db.collection("orders").doc(id).update({status,statusUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Order status updated.");if(isOwner())loadAllOrders();else loadStaffOrders()}
  catch(e){alert("Status update failed: "+e.message)}
 }
