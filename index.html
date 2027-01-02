@@ -70,7 +70,7 @@ body.modal-open{overflow:hidden}
 <section id="loginPage" class="card">
 <h2>Customer Login / Registration</h2>
 <input id="email" type="email" placeholder="Email / Gmail">
-<input id="password" type="password" placeholder="Password (minimum 6 characters)">
+<div style="position:relative"><input id="password" type="password" placeholder="Password (minimum 6 characters)" style="padding-right:85px"><button type="button" class="secondary" onclick="togglePassword(this)" style="position:absolute;right:4px;top:7px;margin:0;padding:9px 10px">Show</button></div>
 <button onclick="login()">Login</button><button class="secondary" onclick="forgotPassword()">Forgot Password?</button><button class="green" onclick="register()">Create Customer Account</button>
 <hr>
 <p class="rohan-signature">Rohan</p>
@@ -188,8 +188,9 @@ function showPage(id){
  if(id==="staffOrdersPage")renderOrders("staffOrdersList",false);
 }
 function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"))}
-async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
-async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले Email / Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","Password reset link आपके Email पर भेज दिया गया है। Inbox या Spam folder चेक करें।")}catch(e){let t="Password reset email नहीं भेजा जा सका। Email सही जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से कोई account नहीं मिला।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
+function togglePassword(btn){const field=$("password");const show=field.type==="password";field.type=show?"text":"password";btn.textContent=show?"Hide":"Show"}
+async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){let t="Login नहीं हो पाया। Email और Password जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से account नहीं मिला।";else if(e.code==="auth/wrong-password"||e.code==="auth/invalid-credential")t="Password गलत है। Forgot Password से नया reset link मँगाएँ।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
+async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले अपना registered Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","नया Password Reset Link भेज दिया गया है। Gmail Inbox और Spam चेक करें। केवल सबसे नया ईमेल खोलें; पुराने reset link expire हो सकते हैं। लिंक जल्दी खोलें और नया password सेट करें।")}catch(e){let t="Reset link नहीं भेजा जा सका। Gmail address जाँचें और फिर कोशिश करें।";if(e.code==="auth/invalid-email")t="कृपया सही Gmail address डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। कुछ समय बाद फिर नया link मँगाएँ।";else if(e.code==="auth/operation-not-allowed")t="Firebase में Email/Password sign-in और Password Reset सक्षम नहीं है। Firebase Authentication की Sign-in method सेटिंग जाँचें।";else if(e.code==="auth/network-request-failed")t="Internet connection जाँचें और फिर कोशिश करें।";msg("authMessage",t)}}
 async function register(){
  try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){msg("authMessage",e.message)}
 }
