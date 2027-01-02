@@ -71,7 +71,7 @@ body.modal-open{overflow:hidden}
 <h2>Customer Login / Registration</h2>
 <input id="email" type="email" placeholder="Email / Gmail">
 <input id="password" type="password" placeholder="Password (minimum 6 characters)">
-<button onclick="login()">Login</button><button class="green" onclick="register()">Create Customer Account</button>
+<button onclick="login()">Login</button><button class="secondary" onclick="forgotPassword()">Forgot Password?</button><button class="green" onclick="register()">Create Customer Account</button>
 <hr>
 <p class="rohan-signature">Rohan</p>
 <p id="authMessage" class="small"></p>
@@ -88,6 +88,7 @@ body.modal-open{overflow:hidden}
 <input id="customerName" placeholder="Your Name">
 <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit Mobile Number">
 <textarea id="address" placeholder="Delivery Address"></textarea>
+<input id="pincode" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit Delivery PIN Code">
 <button class="green" onclick="getLocation()">📍 Use Current Location</button>
 <p id="locationMessage" class="small">Map पर pin खींचकर delivery location चुनें।</p>
 <div id="deliveryMap"></div>
@@ -188,6 +189,7 @@ function showPage(id){
 }
 function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"))}
 async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
+async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले Email / Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","Password reset link आपके Email पर भेज दिया गया है। Inbox या Spam folder चेक करें।")}catch(e){let t="Password reset email नहीं भेजा जा सका। Email सही जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से कोई account नहीं मिला।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
 async function register(){
  try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){msg("authMessage",e.message)}
 }
@@ -269,8 +271,9 @@ async function placeOrder(){
  if(!currentUser)return alert("Please login.");
  if(!cart.length)return alert("Your cart is empty.");
  if(!shopIsOpen())return alert("Shop closed. Order timing: "+shopOpenTime+" to "+shopCloseTime+".");
- const name=$("customerName").value.trim(),phone=$("phone").value.trim(),address=$("address").value.trim();
+ const name=$("customerName").value.trim(),phone=$("phone").value.trim(),address=$("address").value.trim(),pincode=$("pincode").value.trim();
  if(!name||!address||!/^[6-9]\d{9}$/.test(phone))return alert("Name, address और valid 10-digit mobile number डालें।");
+ if(!/^[1-9][0-9]{5}$/.test(pincode))return alert("कृपया सही 6-digit PIN Code डालें।");
  if(!deliveryLocation)return alert("Please select delivery location on the map.");
  try{
   const ref=db.collection("orders").doc(),createdAt=Date.now(),etaMinutes=40;
@@ -290,7 +293,7 @@ async function placeOrder(){
     const amount=(x.unit==="KG"?x.price*x.quantity/1000:x.price*x.quantity)*x.count;total+=amount;
     lines.push({productId:x.id,name:p.name,unit:x.unit,quantity:x.quantity,count:x.count,price:x.price,amount});
    }
-   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,lines,total,status:"pending",deliveryOtp,otpVerified:false,location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(ref,{userId:currentUser.uid,customerName:name,phone,address,pincode,lines,total,status:"pending",deliveryOtp,otpVerified:false,location:deliveryLocation,estimatedDeliveryMinutes:etaMinutes,estimatedDeliveryAt:createdAt+etaMinutes*60000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
   cart=[];updateCartCount();renderCart();msg("orderMessage","Order placed successfully.");alert("Thank You! Your Order Has Been Placed Successfully!\nYour Delivery OTP: "+deliveryOtp+"\nइसे डिलीवरी के समय Owner/Staff को बताएं।\nEstimated delivery: 40 minutes\nOrder ID: "+ref.id);showPage("orders");showThankYou();
  }catch(e){alert("Order failed: "+e.message)}
@@ -342,7 +345,7 @@ function loadMyOrders(){
    status.textContent=names[o.status]||"🟡 Pending";
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
    const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
-   box.append(title,total,status,eta,items);
+   box.append(total,status,title,eta,items);
    if(!["delivered","cancelled"].includes(o.status)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
    // Owner contact is visible only while the order is active.
    if(o.status!=="delivered" && o.status!=="cancelled"){
@@ -593,12 +596,14 @@ async function renderOrders(target,owner){
   s.forEach(d=>{
    const o=d.data(),box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
    const title=document.createElement("b");title.textContent="Order #"+d.id;
-   const details=document.createElement("p");details.style.whiteSpace="pre-line";details.textContent="Customer: "+(o.customerName||"")+"\nPhone: "+(o.phone||"")+"\nAddress: "+(o.address||"")+"\nAmount: "+money(o.total)+"\nDelivery estimate: "+(o.estimatedDeliveryMinutes?o.estimatedDeliveryMinutes+" minutes":"Not set");
+   const details=document.createElement("p");details.style.whiteSpace="pre-line";details.textContent="Customer: "+(o.customerName||"")+"\nPhone: "+(o.phone||"")+"\nAddress: "+(o.address||"")+"\nPIN Code: "+(o.pincode||"Not provided")+"\nAmount: "+money(o.total)+"\nDelivery estimate: "+(o.estimatedDeliveryMinutes?o.estimatedDeliveryMinutes+" minutes":"Not set");
    const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join("\n");box.append(title,details,items);
    if(o.location){const map=document.createElement("a");map.href="https://www.google.com/maps?q="+o.location.lat+","+o.location.lng;map.target="_blank";map.rel="noopener";map.textContent="📍 Open Customer Location in Maps";box.append(map)}
    if(owner){const etaLabel=document.createElement("label");etaLabel.textContent="Set estimated delivery time (minutes)";const etaInput=document.createElement("input");etaInput.type="number";etaInput.min="1";etaInput.max="1440";etaInput.placeholder="Example: 40";etaInput.value=o.estimatedDeliveryMinutes||40;const etaBtn=document.createElement("button");etaBtn.className="green";etaBtn.textContent="Save Delivery Time";etaBtn.onclick=()=>setDeliveryEta(d.id,etaInput.value);box.append(etaLabel,etaInput,etaBtn)}
    const sel=document.createElement("select");
-   ["pending","confirmed","preparing","ready","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=(o.status||"pending")===v;sel.add(op)});
+   const currentStatus=normalizedOrderStatus(o);
+   ["pending","confirmed","preparing","ready","delivered","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=currentStatus===v;sel.add(op)});
+   sel.disabled=currentStatus==="delivered";
    sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);
    if(!["delivered","cancelled"].includes(normalizedOrderStatus(o))){
     const otpLabel=document.createElement("label");otpLabel.textContent="Customer का 4-digit Delivery OTP डालें (Owner/Staff)";
