@@ -19,6 +19,10 @@ button:disabled{background:#999;cursor:not-allowed}.green{background:#16834b}.re
 main{max-width:1000px;margin:auto;padding:14px}.card{background:#fff;padding:15px;border-radius:12px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
 input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px;background:#fff}
+.password-wrap{display:flex;align-items:stretch;gap:7px;width:100%}
+.password-wrap input{flex:1;min-width:0;margin:7px 0}
+.password-toggle{flex:0 0 auto;min-width:68px;margin:7px 0;padding:10px 13px}
+
 textarea{min-height:85px;resize:vertical}.product img{width:100%;height:165px;object-fit:cover;border-radius:8px}
 .price{font-size:19px;font-weight:bold;color:#16834b}.hidden{display:none!important}.small{font-size:13px;color:#666}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -80,7 +84,7 @@ body.modal-open{overflow:hidden}
 <section id="loginPage" class="card">
 <h2>Customer Login / Registration</h2>
 <input id="email" type="email" placeholder="Email / Gmail">
-<input id="password" type="password" placeholder="Password (minimum 6 characters)">
+<div class="password-wrap"><input id="password" type="password" placeholder="Password (minimum 6 characters)"><button type="button" id="togglePasswordBtn" class="secondary password-toggle" onclick="togglePasswordVisibility()">Show</button></div>
 <button onclick="login()">Login</button><button class="secondary" onclick="forgotPassword()">Forgot Password?</button><button class="green" onclick="register()">Create Customer Account</button>
 <hr>
 <p class="rohan-signature">Rohan</p>
@@ -198,6 +202,14 @@ function showPage(id){
  if(id==="staffOrdersPage")renderOrders("staffOrdersList",false);
 }
 function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"))}
+function togglePasswordVisibility(){
+ const field=$("password"),button=$("togglePasswordBtn");
+ if(!field||!button)return;
+ const showing=field.type==="password";
+ field.type=showing?"text":"password";
+ button.textContent=showing?"Hide":"Show";
+ button.setAttribute("aria-label",showing?"Hide password":"Show password");
+}
 async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
 async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले Email / Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","Password reset link आपके Email पर भेज दिया गया है। Inbox या Spam folder चेक करें।")}catch(e){let t="Password reset email नहीं भेजा जा सका। Email सही जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से कोई account नहीं मिला।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
 async function register(){
