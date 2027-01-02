@@ -12,17 +12,15 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#fff8ef;color:#292929}
-header{background:#8b251d;color:#fff;text-align:center;padding:16px}
+header{background:#8b251d;color:#fff;text-align:center;padding:48px 16px 16px;position:relative}
+#logoutNav{position:absolute;top:8px;right:10px;margin:0;padding:9px 13px;z-index:2}
+@media(max-width:420px){#logoutNav{top:7px;right:7px;padding:8px 10px;font-size:13px}header{padding-top:48px}}
 nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;background:#fff;padding:10px;position:sticky;top:0;z-index:5;box-shadow:0 2px 5px #0001}
 button{background:#8b251d;color:#fff;border:0;border-radius:8px;padding:11px 14px;margin:3px;cursor:pointer}
 button:disabled{background:#999;cursor:not-allowed}.green{background:#16834b}.red{background:#c0392b}.secondary{background:#555}
 main{max-width:1000px;margin:auto;padding:14px}.card{background:#fff;padding:15px;border-radius:12px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
-input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px;background:#fff}
-.password-wrap{display:flex;align-items:stretch;gap:7px;width:100%}
-.password-wrap input{flex:1;min-width:0;margin:7px 0}
-.password-toggle{flex:0 0 auto;min-width:68px;margin:7px 0;padding:10px 13px}
-
+.password-wrap{position:relative}.password-toggle{display:flex;align-items:center;font-size:14px;color:#555;margin:0 0 8px 2px}.password-toggle input{width:auto}input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px;background:#fff}
 textarea{min-height:85px;resize:vertical}.product img{width:100%;height:165px;object-fit:cover;border-radius:8px}
 .price{font-size:19px;font-weight:bold;color:#16834b}.hidden{display:none!important}.small{font-size:13px;color:#666}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -38,16 +36,6 @@ a{color:#8b251d}hr{border:0;border-top:1px solid #eee;margin:14px}
 .status-preparing,.status-ready{background:#dceeff;color:#075a9c}
 .status-delivered{background:#d9f7e5;color:#08783d}
 .status-cancelled{background:#ffe1e1;color:#c62828;border:1px solid #e53935}
-
-/* Customer order card layout */
-.order-card{border:1px solid #ead8c8;border-top:5px solid #8b251d;border-radius:16px;padding:18px;margin:16px 0;background:linear-gradient(180deg,#fffdf9 0%,#fff 100%);box-shadow:0 5px 18px #6b2a1712}
-.order-customer{font-size:19px;font-weight:800;color:#8b251d;background:#fff3e8;border-radius:10px;padding:12px;margin:0 0 12px}
-.order-section-label{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:#8a776b;font-weight:700;margin:12px 0 4px}
-.order-product{font-size:16px;line-height:1.5;margin:0;color:#292929}
-.order-total{font-size:20px;font-weight:800;color:#16834b;margin:10px 0}
-.order-id{font-size:15px;font-weight:700;color:#5c4038;background:#f7f1eb;border-radius:9px;padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}
-.order-card .order-status{margin:8px 0}
-.order-card .eta{font-size:14px;margin:8px 0}
 .eta{color:#16834b;font-weight:bold;font-size:17px}.cancelled-card{border:2px solid #e53935}
 /* Large, colourful order confirmation popup */
 .thankyou-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -71,21 +59,20 @@ body.modal-open{overflow:hidden}
 </style>
 </head>
 <body>
-<header><h2>🍬 K.G26</h2><h3>Sweets & Snacks</h3>Welcome to K.G26</header>
+<header><button id="logoutNav" class="secondary hidden" onclick="logout()">Logout</button><h2>🍬 K.G26</h2><h3>Sweets & Snacks</h3>Welcome to K.G26</header>
 <nav>
 <button onclick="showPage('home')">Home</button>
 <button onclick="showPage('cart')">🛒 Cart (<span id="cartCount">0</span>)</button>
 <button onclick="showPage('orders')">My Orders</button>
 <button id="ownerNav" class="hidden" onclick="showPage('owner')">Owner Dashboard</button>
 <button id="staffNav" class="hidden" onclick="showPage('staff')">Staff Panel</button>
-<button id="logoutNav" class="secondary hidden" onclick="logout()">Logout</button>
 </nav>
 <main>
 <section id="loginPage" class="card">
 <h2>Customer Login / Registration</h2>
 <input id="email" type="email" placeholder="Email / Gmail">
-<div class="password-wrap"><input id="password" type="password" placeholder="Password (minimum 6 characters)"><button type="button" id="togglePasswordBtn" class="secondary password-toggle" onclick="togglePasswordVisibility()">Show</button></div>
-<button onclick="login()">Login</button><button class="secondary" onclick="forgotPassword()">Forgot Password?</button><button class="green" onclick="register()">Create Customer Account</button>
+<div class="password-wrap"><input id="password" type="password" placeholder="Password (minimum 6 characters)"><label class="password-toggle"><input id="showPassword" type="checkbox" style="width:auto;margin-right:6px" onchange="togglePassword()"> Show Password</label></div>
+<button onclick="login()">Login</button><button class="secondary" onclick="forgotPassword()">Forgot Password? Send Reset Link to Gmail</button><button class="green" onclick="register()">Create Customer Account</button>
 <hr>
 <p class="rohan-signature">Rohan</p>
 <p id="authMessage" class="small"></p>
@@ -170,7 +157,8 @@ const OWNER_UID="kOJvCCuvuGd0plfIN47HxsrFRI43";
 const secondaryApp=firebase.initializeApp(firebaseConfig,"StaffCreator"),secondaryAuth=secondaryApp.auth();
 
 let currentUser=null,currentRole=null,products=[],cart=[],selectedImage="",deliveryLocation=null;
-let unsubscribeProducts=null,unsubscribeMyOrders=null,deliveryMap=null,deliveryMarker=null;
+let unsubscribeProducts=null,unsubscribeMyOrders=null,unsubscribeProductRatings=null,deliveryMap=null,deliveryMarker=null;
+let productRatingSummary={};
 let shopOpenTime="09:00",shopCloseTime="21:00",countdownTimer=null;
 const $=id=>document.getElementById(id);
 const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
@@ -202,34 +190,55 @@ function showPage(id){
  if(id==="staffOrdersPage")renderOrders("staffOrdersList",false);
 }
 function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"))}
-function togglePasswordVisibility(){
- const field=$("password"),button=$("togglePasswordBtn");
- if(!field||!button)return;
- const showing=field.type==="password";
- field.type=showing?"text":"password";
- button.textContent=showing?"Hide":"Show";
- button.setAttribute("aria-label",showing?"Hide password":"Show password");
-}
+function togglePassword(){const p=$("password");p.type=$("showPassword").checked?"text":"password"}
 async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
-async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले Email / Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","Password reset link आपके Email पर भेज दिया गया है। Inbox या Spam folder चेक करें।")}catch(e){let t="Password reset email नहीं भेजा जा सका। Email सही जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से कोई account नहीं मिला।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
-async function register(){
- try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){msg("authMessage",e.message)}
+async function forgotPassword(){
+ try{
+  const email=$("email").value.trim();
+  if(!email)return msg("authMessage","पहले अपना रजिस्टर्ड Gmail डालें।");
+  msg("authMessage","Password reset link भेजा जा रहा है...");
+  await auth.sendPasswordResetEmail(email);
+  msg("authMessage","Password reset link आपके Gmail पर भेज दिया गया है। Inbox और Spam देखें। सबसे नया link ही खोलें; पुराना या पहले इस्तेमाल किया हुआ link काम नहीं करेगा।");
+ }catch(err){
+  console.error(err);
+  let message="Reset link नहीं भेजा जा सका। Gmail address जाँचें और दोबारा कोशिश करें।";
+  if(err.code==="auth/user-not-found") message="इस Gmail से K.G26 में account नहीं मिला। सही registered Gmail डालें।";
+  else if(err.code==="auth/invalid-email") message="कृपया सही Gmail address डालें।";
+  else if(err.code==="auth/too-many-requests") message="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर कोशिश करें।";
+  msg("authMessage",message);
+ }
 }
-async function logout(){if(unsubscribeMyOrders)unsubscribeMyOrders();if(countdownTimer)clearInterval(countdownTimer);await auth.signOut();cart=[];updateCartCount()}
+async function register(){
+ try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){let t="Account नहीं बन पाया। कृपया Email और Password जाँचें।";if(e.code==="auth/email-already-in-use")t="इस Email से पहले से account बना हुआ है। कृपया Login करें या Forgot Password का उपयोग करें।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/weak-password")t="Password कम से कम 6 characters का रखें।";msg("authMessage",t)}
+}
+async function logout(){if(unsubscribeMyOrders)unsubscribeMyOrders();if(unsubscribeProductRatings)unsubscribeProductRatings();if(countdownTimer)clearInterval(countdownTimer);await auth.signOut();cart=[];updateCartCount()}
 auth.onAuthStateChanged(async u=>{
  currentUser=u;currentRole=null;
- if(!u){["ownerNav","staffNav","logoutNav"].forEach(x=>$(x).classList.add("hidden"));if(unsubscribeMyOrders)unsubscribeMyOrders();showLogin();return}
+ if(!u){["ownerNav","staffNav","logoutNav"].forEach(x=>$(x).classList.add("hidden"));if(unsubscribeMyOrders)unsubscribeMyOrders();if(unsubscribeProductRatings)unsubscribeProductRatings();showLogin();return}
  try{
   if(u.uid===OWNER_UID)currentRole="owner";
   else{const d=await db.collection("users").doc(u.uid).get();currentRole=d.exists?d.data().role:"customer"}
   $("loginPage").classList.add("hidden");$("logoutNav").classList.remove("hidden");
   $("ownerNav").classList.toggle("hidden",currentRole!=="owner");$("staffNav").classList.toggle("hidden",currentRole!=="staff");
-  msg("welcome","Welcome, "+(u.email||"Customer"));updateShopStatus();await loadShopSettings();showPage("home");listenProducts();
+  msg("welcome","Welcome, "+(u.email||"Customer"));updateShopStatus();await loadShopSettings();showPage("home");listenProducts();listenProductRatings();
  }catch(e){alert("Account role check failed: "+e.message);await auth.signOut()}
 });
 function listenProducts(){
  if(unsubscribeProducts)unsubscribeProducts();
  unsubscribeProducts=db.collection("products").onSnapshot(s=>{products=s.docs.map(d=>({id:d.id,...d.data()}));renderProducts();renderOwnerProducts();$("productCount").textContent=products.length},e=>alert("Product error: "+e.message));
+}
+function listenProductRatings(){
+ if(unsubscribeProductRatings)unsubscribeProductRatings();
+ unsubscribeProductRatings=db.collection("productRatings").onSnapshot(s=>{
+  productRatingSummary={};
+  s.forEach(d=>{const r=d.data(),id=r.productId,n=Number(r.rating);if(!id||!Number.isInteger(n)||n<1||n>5)return;const x=productRatingSummary[id]||(productRatingSummary[id]={sum:0,count:0});x.sum+=n;x.count++});
+  renderProducts();
+ },e=>console.warn("Product rating load failed:",e.message));
+}
+function productRatingText(productId){
+ const x=productRatingSummary[productId];
+ if(!x||!x.count)return "⭐ No ratings yet";
+ return "⭐ "+(x.sum/x.count).toFixed(1)+" / 5 · "+x.count+" review"+(x.count===1?"":"s");
 }
 function getUnits(p){if(p.units)return p.units;const u=p.unit||"PCS";return {[u]:{enabled:true,price:Number(p.price||0),quantities:u==="KG"?[250,500,750,1000]:[1,2,3,4,5]}}}
 function renderProducts(){
@@ -240,6 +249,7 @@ function renderProducts(){
   const card=document.createElement("div");card.className="card product";
   const img=document.createElement("img");img.src=p.image||"https://placehold.co/400x200?text=K.G26";img.alt=p.name||"Product";
   const h=document.createElement("h3");h.textContent=p.name||"";
+  const rating=document.createElement("p");rating.className="status";rating.textContent=productRatingText(p.id);
   const desc=document.createElement("p");desc.textContent=p.description||"";
   const salesInfo=document.createElement("p");salesInfo.className="status";salesInfo.textContent=Number(p.salesCount||0)>0?"🔥 Popular • Sold "+Number(p.salesCount||0):"";
   const avail=p.available!==false,st=document.createElement("p");st.className="status";st.textContent=avail?"🟢 Available":"🔴 Not Available";
@@ -250,7 +260,7 @@ function renderProducts(){
   unitSel.onchange=refresh;if(enabled.length)refresh();
   const add=document.createElement("button");add.textContent="Add to Cart";add.disabled=!avail||!enabled.length||!enabled.some(k=>Number(units[k].stock||0)>0);
   add.onclick=()=>{const k=unitSel.value,u=units[k],qty=Number(qtySel.value);if(!u||!qty)return;addCart(p,k,qty,Number(u.price))};
-  card.append(img,h,desc,salesInfo,st,unitSel,qtySel,price,add);area.appendChild(card);
+  card.append(img,h,rating,desc,salesInfo,st,unitSel,qtySel,price,add);area.appendChild(card);
  });
 }
 function addCart(p,unit,quantity,price){
@@ -348,8 +358,24 @@ function startCountdown(){
 }
 async function submitRating(orderId,stars,review){
  if(!currentUser)return;
- try{await db.collection("orders").doc(orderId).update({rating:Number(stars),review:String(review||"").trim(),ratedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Thank you for rating K.G26!");}
- catch(e){alert("Rating save failed: "+e.message+". Firestore rules में customer rating update की अनुमति जोड़नी होगी।")}
+ const value=Number(stars),text=String(review||"").trim();
+ if(!Number.isInteger(value)||value<1||value>5)return alert("1 से 5 स्टार चुनें।");
+ try{
+  const orderRef=db.collection("orders").doc(orderId),snap=await orderRef.get();
+  if(!snap.exists)throw new Error("Order नहीं मिला।");
+  const order=snap.data();
+  if(order.userId!==currentUser.uid||String(order.status).toLowerCase()!=="delivered"||order.rating)throw new Error("इस Order पर Rating देने की अनुमति नहीं है।");
+  const productIds=[...new Set((order.lines||[]).map(x=>x.productId).filter(Boolean))];
+  if(!productIds.length)throw new Error("इस पुराने Order में Product ID नहीं मिली।");
+  const batch=db.batch();
+  batch.update(orderRef,{rating:value,review:text,ratedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  productIds.forEach(productId=>{
+   const ratingRef=db.collection("productRatings").doc(orderId+"_"+productId);
+   batch.set(ratingRef,{orderId,productId,userId:currentUser.uid,rating:value,review:text,ratedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+  await batch.commit();
+  alert("Thank you for rating K.G26!");
+ }catch(e){alert("Rating save failed: "+e.message);}
 }
 window.liveCustomerOrders={};
 function loadMyOrders(){
@@ -359,17 +385,15 @@ function loadMyOrders(){
   if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
   s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
    const o=d.data();window.liveCustomerOrders[d.id]=o;
-   const box=document.createElement("div");box.className="order-card"+(o.status==="cancelled"?" cancelled-card":"");
-   const customer=document.createElement("p");customer.className="order-customer";customer.textContent="👤 Customer: "+(o.customerName||"Customer");
-   const productLabel=document.createElement("div");productLabel.className="order-section-label";productLabel.textContent="Product";
-   const items=document.createElement("p");items.className="order-product";items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ")||"Product details unavailable";
-   const total=document.createElement("p");total.className="order-total";total.textContent="Price: "+money(o.total);
+   const box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
+   const title=document.createElement("h3");title.textContent="Order #"+d.id;
+   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
    const status=document.createElement("span");status.className="order-status status-"+(o.status||"pending");
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[o.status]||"🟡 Pending";
-   const title=document.createElement("p");title.className="order-id";title.textContent="Order ID: #"+d.id;
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
-   box.append(customer,productLabel,items,total,status,title,eta);
+   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
+   box.append(total,status,title,eta,items);
    if(!["delivered","cancelled"].includes(o.status)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
    // Owner contact is visible only while the order is active.
    if(o.status!=="delivered" && o.status!=="cancelled"){
@@ -489,8 +513,24 @@ function startCountdown(){
 }
 async function submitRating(orderId,stars,review){
  if(!currentUser)return;
- try{await db.collection("orders").doc(orderId).update({rating:Number(stars),review:String(review||"").trim(),ratedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Thank you for rating K.G26!");}
- catch(e){alert("Rating save failed: "+e.message+". Firestore rules में customer rating update की अनुमति जोड़नी होगी।")}
+ const value=Number(stars),text=String(review||"").trim();
+ if(!Number.isInteger(value)||value<1||value>5)return alert("1 से 5 स्टार चुनें।");
+ try{
+  const orderRef=db.collection("orders").doc(orderId),snap=await orderRef.get();
+  if(!snap.exists)throw new Error("Order नहीं मिला।");
+  const order=snap.data();
+  if(order.userId!==currentUser.uid||String(order.status).toLowerCase()!=="delivered"||order.rating)throw new Error("इस Order पर Rating देने की अनुमति नहीं है।");
+  const productIds=[...new Set((order.lines||[]).map(x=>x.productId).filter(Boolean))];
+  if(!productIds.length)throw new Error("इस पुराने Order में Product ID नहीं मिली।");
+  const batch=db.batch();
+  batch.update(orderRef,{rating:value,review:text,ratedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  productIds.forEach(productId=>{
+   const ratingRef=db.collection("productRatings").doc(orderId+"_"+productId);
+   batch.set(ratingRef,{orderId,productId,userId:currentUser.uid,rating:value,review:text,ratedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+  await batch.commit();
+  alert("Thank you for rating K.G26!");
+ }catch(e){alert("Rating save failed: "+e.message);}
 }
 window.liveCustomerOrders={};
 function loadMyOrders(){
@@ -500,17 +540,16 @@ function loadMyOrders(){
   if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
   s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
    const o=d.data();const orderStatus=normalizedOrderStatus(o);window.liveCustomerOrders[d.id]={...o,status:orderStatus};
-   const box=document.createElement("div");box.className="order-card"+(orderStatus==="cancelled"?" cancelled-card":"");
-   const customer=document.createElement("p");customer.className="order-customer";customer.textContent="👤 Customer: "+(o.customerName||"Customer");
-   const productLabel=document.createElement("div");productLabel.className="order-section-label";productLabel.textContent="Product";
-   const items=document.createElement("p");items.className="order-product";items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ")||"Product details unavailable";
-   const total=document.createElement("p");total.className="order-total";total.textContent="Price: "+money(o.total);
+   const box=document.createElement("div");box.className="card"+(orderStatus==="cancelled"?" cancelled-card":"");
+   const customer=document.createElement("h3");customer.textContent="Customer: "+(o.customerName||currentUser.email||"Customer");
+   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
    const status=document.createElement("span");status.className="order-status status-"+orderStatus;
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[orderStatus]||"🟡 Pending";
-   const title=document.createElement("p");title.className="order-id";title.textContent="Order ID: #"+d.id;
+   const title=document.createElement("p");title.style.fontWeight="bold";title.textContent="Order ID: "+d.id;
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
-   box.append(customer,productLabel,items,total,status,title,eta);
+   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
+   box.append(customer,total,status,title,eta,items);
    if(!["delivered","cancelled"].includes(orderStatus)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
    // Owner contact is visible only while the order is active.
    if(!["delivered","cancelled"].includes(orderStatus)){
@@ -621,13 +660,15 @@ async function renderOrders(target,owner){
   if(s.empty){a.textContent="No orders yet.";return}
   s.forEach(d=>{
    const o=d.data(),box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
-   const title=document.createElement("b");title.textContent="Order #"+d.id;
-   const details=document.createElement("p");details.style.whiteSpace="pre-line";details.textContent="Customer: "+(o.customerName||"")+"\nPhone: "+(o.phone||"")+"\nAddress: "+(o.address||"")+"\nPIN Code: "+(o.pincode||"Not provided")+"\nAmount: "+money(o.total)+"\nDelivery estimate: "+(o.estimatedDeliveryMinutes?o.estimatedDeliveryMinutes+" minutes":"Not set");
-   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join("\n");box.append(title,details,items);
+   const customer=document.createElement("h3");customer.textContent="Customer: "+(o.customerName||"Not provided");
+   const currentStatus=normalizedOrderStatus(o);
+   const statusLine=document.createElement("p");statusLine.className="order-status status-"+currentStatus;const statusNames={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Cancelled"};statusLine.textContent=statusNames[currentStatus]||"🟡 Pending";
+   const title=document.createElement("p");title.style.fontWeight="bold";title.textContent="Order ID: "+d.id;
+   const details=document.createElement("p");details.style.whiteSpace="pre-line";details.textContent="Phone: "+(o.phone||"")+"\nAddress: "+(o.address||"")+"\nPIN Code: "+(o.pincode||"Not provided")+"\nAmount: "+money(o.total)+"\nDelivery estimate: "+(o.estimatedDeliveryMinutes?o.estimatedDeliveryMinutes+" minutes":"Not set");
+   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join("\n");box.append(customer,statusLine,title,details,items);
    if(o.location){const map=document.createElement("a");map.href="https://www.google.com/maps?q="+o.location.lat+","+o.location.lng;map.target="_blank";map.rel="noopener";map.textContent="📍 Open Customer Location in Maps";box.append(map)}
    if(owner){const etaLabel=document.createElement("label");etaLabel.textContent="Set estimated delivery time (minutes)";const etaInput=document.createElement("input");etaInput.type="number";etaInput.min="1";etaInput.max="1440";etaInput.placeholder="Example: 40";etaInput.value=o.estimatedDeliveryMinutes||40;const etaBtn=document.createElement("button");etaBtn.className="green";etaBtn.textContent="Save Delivery Time";etaBtn.onclick=()=>setDeliveryEta(d.id,etaInput.value);box.append(etaLabel,etaInput,etaBtn)}
    const sel=document.createElement("select");
-   const currentStatus=normalizedOrderStatus(o);
    ["pending","confirmed","preparing","ready","delivered","cancelled"].forEach(v=>{const labels={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Cancelled"};const op=new Option(labels[v],v);op.selected=currentStatus===v;sel.add(op)});
    sel.disabled=currentStatus==="delivered";
    sel.onchange=()=>changeStatus(d.id,sel.value);box.append(document.createElement("br"),sel);
