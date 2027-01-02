@@ -34,6 +34,16 @@ a{color:#8b251d}hr{border:0;border-top:1px solid #eee;margin:14px}
 .status-preparing,.status-ready{background:#dceeff;color:#075a9c}
 .status-delivered{background:#d9f7e5;color:#08783d}
 .status-cancelled{background:#ffe1e1;color:#c62828;border:1px solid #e53935}
+
+/* Customer order card layout */
+.order-card{border:1px solid #ead8c8;border-top:5px solid #8b251d;border-radius:16px;padding:18px;margin:16px 0;background:linear-gradient(180deg,#fffdf9 0%,#fff 100%);box-shadow:0 5px 18px #6b2a1712}
+.order-customer{font-size:19px;font-weight:800;color:#8b251d;background:#fff3e8;border-radius:10px;padding:12px;margin:0 0 12px}
+.order-section-label{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:#8a776b;font-weight:700;margin:12px 0 4px}
+.order-product{font-size:16px;line-height:1.5;margin:0;color:#292929}
+.order-total{font-size:20px;font-weight:800;color:#16834b;margin:10px 0}
+.order-id{font-size:15px;font-weight:700;color:#5c4038;background:#f7f1eb;border-radius:9px;padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}
+.order-card .order-status{margin:8px 0}
+.order-card .eta{font-size:14px;margin:8px 0}
 .eta{color:#16834b;font-weight:bold;font-size:17px}.cancelled-card{border:2px solid #e53935}
 /* Large, colourful order confirmation popup */
 .thankyou-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -70,7 +80,7 @@ body.modal-open{overflow:hidden}
 <section id="loginPage" class="card">
 <h2>Customer Login / Registration</h2>
 <input id="email" type="email" placeholder="Email / Gmail">
-<div style="position:relative"><input id="password" type="password" placeholder="Password (minimum 6 characters)" style="padding-right:85px"><button type="button" class="secondary" onclick="togglePassword(this)" style="position:absolute;right:4px;top:7px;margin:0;padding:9px 10px">Show</button></div>
+<input id="password" type="password" placeholder="Password (minimum 6 characters)">
 <button onclick="login()">Login</button><button class="secondary" onclick="forgotPassword()">Forgot Password?</button><button class="green" onclick="register()">Create Customer Account</button>
 <hr>
 <p class="rohan-signature">Rohan</p>
@@ -188,9 +198,8 @@ function showPage(id){
  if(id==="staffOrdersPage")renderOrders("staffOrdersList",false);
 }
 function showLogin(){$("loginPage").classList.remove("hidden");["home","cart","orders","owner","staff","ownerOrdersPage","staffOrdersPage"].forEach(x=>$(x).classList.add("hidden"))}
-function togglePassword(btn){const field=$("password");const show=field.type==="password";field.type=show?"text":"password";btn.textContent=show?"Hide":"Show"}
-async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){let t="Login नहीं हो पाया। Email और Password जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से account नहीं मिला।";else if(e.code==="auth/wrong-password"||e.code==="auth/invalid-credential")t="Password गलत है। Forgot Password से नया reset link मँगाएँ।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
-async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले अपना registered Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","नया Password Reset Link भेज दिया गया है। Gmail Inbox और Spam चेक करें। केवल सबसे नया ईमेल खोलें; पुराने reset link expire हो सकते हैं। लिंक जल्दी खोलें और नया password सेट करें।")}catch(e){let t="Reset link नहीं भेजा जा सका। Gmail address जाँचें और फिर कोशिश करें।";if(e.code==="auth/invalid-email")t="कृपया सही Gmail address डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। कुछ समय बाद फिर नया link मँगाएँ।";else if(e.code==="auth/operation-not-allowed")t="Firebase में Email/Password sign-in और Password Reset सक्षम नहीं है। Firebase Authentication की Sign-in method सेटिंग जाँचें।";else if(e.code==="auth/network-request-failed")t="Internet connection जाँचें और फिर कोशिश करें।";msg("authMessage",t)}}
+async function login(){try{const e=$("email").value.trim(),p=$("password").value;if(!e||!p)return msg("authMessage","Email और Password डालें।");await auth.signInWithEmailAndPassword(e,p)}catch(e){msg("authMessage",e.message)}}
+async function forgotPassword(){try{const e=$("email").value.trim();if(!e)return msg("authMessage","पहले Email / Gmail डालें, फिर Forgot Password दबाएँ।");await auth.sendPasswordResetEmail(e);msg("authMessage","Password reset link आपके Email पर भेज दिया गया है। Inbox या Spam folder चेक करें।")}catch(e){let t="Password reset email नहीं भेजा जा सका। Email सही जाँचें।";if(e.code==="auth/user-not-found")t="इस Email से कोई account नहीं मिला।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/too-many-requests")t="बहुत बार कोशिश हुई है। थोड़ी देर बाद फिर प्रयास करें।";msg("authMessage",t)}}
 async function register(){
  try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){msg("authMessage",e.message)}
 }
@@ -338,15 +347,17 @@ function loadMyOrders(){
   if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
   s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
    const o=d.data();window.liveCustomerOrders[d.id]=o;
-   const box=document.createElement("div");box.className="card"+(o.status==="cancelled"?" cancelled-card":"");
-   const title=document.createElement("h3");title.textContent="Order #"+d.id;
-   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
+   const box=document.createElement("div");box.className="order-card"+(o.status==="cancelled"?" cancelled-card":"");
+   const customer=document.createElement("p");customer.className="order-customer";customer.textContent="👤 Customer: "+(o.customerName||"Customer");
+   const productLabel=document.createElement("div");productLabel.className="order-section-label";productLabel.textContent="Product";
+   const items=document.createElement("p");items.className="order-product";items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ")||"Product details unavailable";
+   const total=document.createElement("p");total.className="order-total";total.textContent="Price: "+money(o.total);
    const status=document.createElement("span");status.className="order-status status-"+(o.status||"pending");
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[o.status]||"🟡 Pending";
+   const title=document.createElement("p");title.className="order-id";title.textContent="Order ID: #"+d.id;
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
-   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
-   box.append(total,status,title,eta,items);
+   box.append(customer,productLabel,items,total,status,title,eta);
    if(!["delivered","cancelled"].includes(o.status)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
    // Owner contact is visible only while the order is active.
    if(o.status!=="delivered" && o.status!=="cancelled"){
@@ -477,15 +488,17 @@ function loadMyOrders(){
   if(s.empty){a.textContent="No orders found.";if(countdownTimer)clearInterval(countdownTimer);return}
   s.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(d=>{
    const o=d.data();const orderStatus=normalizedOrderStatus(o);window.liveCustomerOrders[d.id]={...o,status:orderStatus};
-   const box=document.createElement("div");box.className="card"+(orderStatus==="cancelled"?" cancelled-card":"");
-   const title=document.createElement("h3");title.textContent="Order #"+d.id;
-   const total=document.createElement("p");total.textContent="Total: "+money(o.total);
+   const box=document.createElement("div");box.className="order-card"+(orderStatus==="cancelled"?" cancelled-card":"");
+   const customer=document.createElement("p");customer.className="order-customer";customer.textContent="👤 Customer: "+(o.customerName||"Customer");
+   const productLabel=document.createElement("div");productLabel.className="order-section-label";productLabel.textContent="Product";
+   const items=document.createElement("p");items.className="order-product";items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ")||"Product details unavailable";
+   const total=document.createElement("p");total.className="order-total";total.textContent="Price: "+money(o.total);
    const status=document.createElement("span");status.className="order-status status-"+orderStatus;
    const names={pending:"🟡 Pending",confirmed:"🟢 Confirmed",preparing:"🔵 Preparing",ready:"🔵 Ready",delivered:"✅ Delivered",cancelled:"❌ Order Cancelled"};
    status.textContent=names[orderStatus]||"🟡 Pending";
+   const title=document.createElement("p");title.className="order-id";title.textContent="Order ID: #"+d.id;
    const eta=document.createElement("p");eta.className="eta";eta.dataset.etaOrder=d.id;eta.textContent=formatEta(o);
-   const items=document.createElement("p");items.textContent=(o.lines||[]).map(x=>x.name+" — "+(x.unit==="KG"?(x.quantity+" g"):x.quantity+" "+x.unit)+" × "+(x.count||1)).join(", ");
-   box.append(title,total,status,eta,items);
+   box.append(customer,productLabel,items,total,status,title,eta);
    if(!["delivered","cancelled"].includes(orderStatus)){const otpInfo=document.createElement("p");otpInfo.className="order-status status-confirmed";otpInfo.textContent="🔐 Delivery OTP: "+(o.deliveryOtp||"Not available");box.append(otpInfo)}
    // Owner contact is visible only while the order is active.
    if(!["delivered","cancelled"].includes(orderStatus)){
