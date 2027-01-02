@@ -13,8 +13,12 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#fff8ef;color:#292929}
 header{background:#8b251d;color:#fff;text-align:center;padding:48px 16px 16px;position:relative}
-#logoutNav{position:absolute;top:8px;right:10px;margin:0;padding:9px 13px;z-index:2}
-@media(max-width:420px){#logoutNav{top:7px;right:7px;padding:8px 10px;font-size:13px}header{padding-top:48px}}
+#logoutNav{position:absolute;top:8px;right:10px;z-index:20;margin:0}
+.logout-menu-trigger{width:42px;height:42px;padding:0;margin:0;border-radius:50%;background:#6f1c17;color:#fff;font-size:29px;line-height:1}
+.logout-menu{position:absolute;right:0;top:48px;min-width:145px;background:#fff;border:1px solid #eadbd5;border-radius:10px;box-shadow:0 5px 18px #0003;padding:6px;z-index:30}
+.logout-menu button{display:block;width:100%;margin:0;text-align:left;background:#fff;color:#8b251d;padding:11px 13px;font-size:15px}
+.logout-menu button:active{background:#fff1ec}
+@media(max-width:420px){#logoutNav{top:7px;right:7px}header{padding-top:48px}}
 nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;background:#fff;padding:10px;position:sticky;top:0;z-index:5;box-shadow:0 2px 5px #0001}
 button{background:#8b251d;color:#fff;border:0;border-radius:8px;padding:11px 14px;margin:3px;cursor:pointer}
 button:disabled{background:#999;cursor:not-allowed}.green{background:#16834b}.red{background:#c0392b}.secondary{background:#555}
@@ -59,7 +63,7 @@ body.modal-open{overflow:hidden}
 </style>
 </head>
 <body>
-<header><button id="logoutNav" class="secondary hidden" onclick="logout()">Logout</button><h2>🍬 K.G26</h2><h3>Sweets & Snacks</h3>Welcome to K.G26</header>
+<header><div id="logoutNav" class="hidden"><button type="button" class="logout-menu-trigger" aria-label="More options" aria-haspopup="true" aria-expanded="false" onclick="toggleLogoutMenu(event)">⋮</button><div id="logoutMenu" class="logout-menu hidden"><button type="button" onclick="logoutFromMenu()">Logout</button></div></div><h2>🍬 K.G26</h2><h3>Sweets & Snacks</h3>Welcome to K.G26</header>
 <nav>
 <button onclick="showPage('home')">Home</button>
 <button onclick="showPage('cart')">🛒 Cart (<span id="cartCount">0</span>)</button>
@@ -211,6 +215,20 @@ async function forgotPassword(){
 async function register(){
  try{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<6)return msg("authMessage","Valid Email और कम से कम 6 character Password डालें।");const r=await auth.createUserWithEmailAndPassword(email,password);await db.collection("users").doc(r.user.uid).set({email,role:"customer",createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Customer account created successfully!")}catch(e){let t="Account नहीं बन पाया। कृपया Email और Password जाँचें।";if(e.code==="auth/email-already-in-use")t="इस Email से पहले से account बना हुआ है। कृपया Login करें या Forgot Password का उपयोग करें।";else if(e.code==="auth/invalid-email")t="कृपया सही Email डालें।";else if(e.code==="auth/weak-password")t="Password कम से कम 6 characters का रखें।";msg("authMessage",t)}
 }
+function toggleLogoutMenu(event){
+ if(event)event.stopPropagation();
+ const menu=$("logoutMenu"),trigger=document.querySelector(".logout-menu-trigger");
+ menu.classList.toggle("hidden");
+ trigger.setAttribute("aria-expanded",String(!menu.classList.contains("hidden")));
+}
+function closeLogoutMenu(){
+ const menu=$("logoutMenu"),trigger=document.querySelector(".logout-menu-trigger");
+ if(menu)menu.classList.add("hidden");
+ if(trigger)trigger.setAttribute("aria-expanded","false");
+}
+function logoutFromMenu(){closeLogoutMenu();logout()}
+document.addEventListener("click",function(event){if(!event.target.closest("#logoutNav"))closeLogoutMenu()});
+document.addEventListener("keydown",function(event){if(event.key==="Escape")closeLogoutMenu()});
 async function logout(){if(unsubscribeMyOrders)unsubscribeMyOrders();if(unsubscribeProductRatings)unsubscribeProductRatings();if(countdownTimer)clearInterval(countdownTimer);await auth.signOut();cart=[];updateCartCount()}
 auth.onAuthStateChanged(async u=>{
  currentUser=u;currentRole=null;
